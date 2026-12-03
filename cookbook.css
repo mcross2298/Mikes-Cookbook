@@ -2654,8 +2654,10 @@ body.picking { overflow: hidden; }
   color: var(--ink); font-family: var(--sans); font-size: 14px;
   -webkit-appearance: none;
 }
-.pantry-qty-input { flex: 0 0 34%; }
-.pantry-qty-unit-input { flex: 1; }
+/* min-width: 0 — a flex item's automatic minimum is an <input>'s intrinsic
+   width (~242px), which kept the Unit field half off a 390px screen. */
+.pantry-qty-input { flex: 0 0 34%; min-width: 0; }
+.pantry-qty-unit-input { flex: 1; min-width: 0; }
 .pantry-qty-input::placeholder, .pantry-qty-unit-input::placeholder { color: var(--ink-dim); }
 .pantry-qty-hint { font-size: 12px; color: var(--ink-dim); margin: 0 0 14px; }
 .pantry-qty-actions { display: flex; gap: 8px; }
