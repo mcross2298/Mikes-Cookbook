@@ -571,6 +571,62 @@ const ok = (n, c) => { console.log((c ? 'PASS ' : 'FAIL ') + n); if (!c) fails++
     console.log('SKIP gap #03 pantry-disclosure test — no fragmenting pair found in the current corpus');
   }
 
+  // ── Live QA 2026-W49: the 📏 amount editor fits a phone ─────────────────
+  // Both inputs are flex items, and a flex item's automatic minimum width is
+  // an <input>'s intrinsic width (~242px at 14px), so `flex: 0 0 34%` / `1`
+  // could not shrink them: the Unit field started at x=266 and ran to x=508,
+  // half off a 390px screen and mostly off a 320px one. Measured on a
+  // touch-emulated phone at both widths, its own context so nothing earlier
+  // in this file decides which plan/pantry it sees.
+  for (const [vw, vh] of [[390, 844], [320, 568]]) {
+    const qtyCtx = await browser.newContext({ viewport: { width: vw, height: vh }, hasTouch: true, isMobile: true });
+    const qp = await qtyCtx.newPage();
+    await qp.goto(B + '/index.html', { waitUntil: 'networkidle' });
+    const seeded = await qp.evaluate(async () => {
+      await window.MCData.ensureAll();
+      var r = window.RECIPES.find(function (x) {
+        var by = x.ingredients_by_serving || {};
+        var tier = by['serving_' + (x.native_serving || 2)] || by[Object.keys(by)[0]] || [];
+        return tier.length > 0;
+      });
+      if (!r) return null;
+      var by = r.ingredients_by_serving;
+      var tier = by['serving_' + (r.native_serving || 2)] || by[Object.keys(by)[0]];
+      localStorage.setItem('mc-cookbook:tourSeen', '1');
+      localStorage.setItem('mc-cookbook:mealplan', JSON.stringify({ meals: [{ uid: 'qtyfit', id: r.recipe_id,
+        serving: r.native_serving || 2, day: 'Mon', slot: 'Dinner', completed: false, completedAt: null }] }));
+      localStorage.setItem('mc-cookbook:pantry', JSON.stringify(tier.map(function (i) { return (i.item || '').trim().toLowerCase(); })));
+      return r.recipe_id;
+    });
+    await qp.goto(B + '/index.html#planner', { waitUntil: 'networkidle' });
+    await qp.reload({ waitUntil: 'networkidle' });
+    await qp.locator('#screen-planner').getByRole('button', { name: 'Grocery' }).first().click().catch(() => {});
+    await qp.waitForTimeout(300);
+    await qp.locator('.pantry-foot-head').click().catch(() => {});
+    await qp.waitForTimeout(200);
+    const qtyBtn = qp.locator('.pantry-foot-list .grocery-setqty:not(.disabled)').first();
+    if (!seeded || !(await qtyBtn.count())) {
+      console.log('SKIP 📏 editor fit at ' + vw + 'px — no recipe/pantry row to open it from');
+    } else {
+      await qtyBtn.click();
+      await qp.waitForTimeout(200);
+      const fit = await qp.evaluate(() => {
+        var body = document.querySelector('.pantry-qty-body');
+        var rect = function (s) { var e = document.querySelector(s); return e ? e.getBoundingClientRect() : null; };
+        var q = rect('.pantry-qty-input'), u = rect('.pantry-qty-unit-input');
+        return { vw: innerWidth, qtyRight: q && q.right, unitLeft: u && u.left, unitRight: u && u.right,
+          bodyScroll: body ? body.scrollWidth - body.clientWidth : null };
+      });
+      ok('📏 editor at ' + vw + 'px: the Unit field is entirely on screen (right edge ' + Math.round(fit.unitRight) + ' <= ' + fit.vw + ')',
+        fit.unitRight != null && fit.unitRight <= fit.vw);
+      ok('📏 editor at ' + vw + 'px: the editor does not scroll sideways (overflow ' + fit.bodyScroll + 'px)',
+        fit.bodyScroll === 0);
+      ok('📏 editor at ' + vw + 'px: Amount and Unit sit side by side without overlapping',
+        fit.qtyRight != null && fit.unitLeft != null && fit.qtyRight <= fit.unitLeft);
+    }
+    await qtyCtx.close();
+  }
+
 
   // ── Initiative 4: ranked search + typo tolerance + substitution note ────
   errors.length = 0;
