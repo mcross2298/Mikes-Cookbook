@@ -1639,6 +1639,30 @@ button.col-back { appearance: none; -webkit-appearance: none;
 }
 .r-plan.pop { animation: heartPop var(--dur) var(--ease-out); }
 
+/* "▸ Cook" — Cooking Mode from the header (issue #172), first in the row
+   because it is the action a cook at the counter reaches for. Same pill as
+   its neighbours, filled with the accent like .cook-start. Its ::before
+   grows the hit area to 44px tall only, never wider, so it can't steal the
+   Save pill's taps 8px away. */
+.r-cook {
+  appearance: none; cursor: pointer; position: relative;
+  height: 38px; padding: 0 14px; border: 0; border-radius: 999px;
+  background: var(--accent); color: #1a1208;
+  font-family: var(--sans); font-size: 13px; font-weight: 800; letter-spacing: 0.03em;
+  transition: transform var(--dur-fast) var(--ease-out), filter var(--dur-fast) var(--ease-out);
+}
+.r-cook::before {
+  content: ""; position: absolute; left: 0; right: 0; top: 50%;
+  transform: translateY(-50%); height: 44px;
+}
+.r-cook:active { transform: scale(0.94); }
+/* Three pills plus Back don't fit a 320px screen with every label: the heart
+   keeps its icon and aria-label and drops the word. */
+@media (max-width: 359px) {
+  .r-fav-text { display: none; }
+  .r-nav-actions { gap: 6px; }
+}
+
 /* ── Recipe detail: header cover photo (in the eyebrow tag row) ───── */
 .r-photo { position: relative; flex: 0 0 auto; }
 .r-photo-add {
@@ -2358,6 +2382,17 @@ body.picking { overflow: hidden; }
   font-family: var(--sans); font-size: 14px; font-weight: 800; color: var(--accent);
 }
 .picker-close:active { opacity: 0.7; }
+/* Cancel / Save / ✕ is the only way out of every overlay (Add Recipe, Paste
+   a link, the pantry amount editor, the cook timeline, Plan my week), and it
+   measured 60x19, 46x19 and 24x19 (issue #175). A centered invisible floor
+   gives it 44x44 without moving anything; it sits alone at either end of the
+   overlay's top bar, so the floor overlaps nothing. */
+.picker-close { position: relative; }
+.picker-close::before {
+  content: ""; position: absolute; top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  width: 100%; height: 100%; min-width: 44px; min-height: 44px;
+}
 .picker-search { padding: 12px 18px 6px; }
 .picker-results {
   flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch;
@@ -2494,6 +2529,14 @@ body.picking { overflow: hidden; }
 
 .rf-error { color: #ff5a6e; font-size: 13px; font-weight: 700; margin: 16px 0 0; min-height: 18px; }
 .rf-save { margin: 6px 0 0; }
+/* "Type it in instead" — the import dialog's way back to the hand-typed form
+   when a recipe is shared in (issue #174). Quieter than Import, full height. */
+.rf-secondary {
+  appearance: none; cursor: pointer; width: 100%; min-height: 44px; margin: 10px 0 0;
+  background: transparent; color: var(--on-dark); border: 1px solid var(--line-dark);
+  border-radius: var(--r-md); font-family: var(--sans); font-size: 14px; font-weight: 700;
+}
+.rf-secondary:active { opacity: 0.7; }
 
 /* Delete control on a user-authored recipe card (mirrors the ❤ toggle, left) */
 .rc-delete {

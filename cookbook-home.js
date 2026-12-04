@@ -4498,7 +4498,11 @@
     return "Couldn't import that link right now. Try again, or type the recipe in by hand.";
   }
 
-  function openImportFromUrl() {
+  // opts (optional): { url, shared } — a recipe link shared in from another
+  // app (issue #174) opens this dialog with the link already filled in,
+  // plus a way back to the hand-typed form the share used to open.
+  function openImportFromUrl(opts) {
+    opts = opts || {};
     closePicker();
     closeImportDialog();
 
@@ -4515,7 +4519,10 @@
     body.appendChild(el("p", "rf-hint",
       "Paste a link to a recipe page. We'll fetch it and pull out the title, ingredients and steps for you to review — nothing saves until you tap Save on the next screen."));
 
+    if (opts.shared) body.appendChild(el("p", "rf-hint", "<b>Shared from another app.</b> Tap Import to pull it in."));
+
     var urlInput = rfDialogInput();
+    if (opts.url) urlInput.value = opts.url;
     var urlField = el("div", "rf-field");
     urlField.appendChild(el("label", "rf-label", "Recipe link"));
     urlField.appendChild(urlInput);
@@ -4528,10 +4535,20 @@
     go.type = "button";
     body.appendChild(go);
 
+    if (opts.shared && opts.prefill) {
+      var typeIt = el("button", "rf-secondary", "Type it in instead");
+      typeIt.type = "button";
+      typeIt.addEventListener("click", function () {
+        closeImportDialog();
+        MCRecipeForm.open(opts.prefill);
+      });
+      body.appendChild(typeIt);
+    }
+
     ov.appendChild(body);
     document.body.appendChild(ov);
     document.body.classList.add("picking");
-    urlInput.focus();
+    if (opts.url) go.focus(); else urlInput.focus();
 
     function setBusy(isBusy, label) {
       go.disabled = isBusy;
@@ -4828,7 +4845,16 @@
     // itself was read — and the URL cleaned — at the very top of init(),
     // before setTab() could wipe the query string first.)
     if (sharedPrefill) {
-      setTimeout(function () { MCRecipeForm.open(sharedPrefill); }, 0);
+      setTimeout(function () {
+        // A share carrying a link goes to the link importer, one tap from a
+        // filled-in recipe (issue #174); a share with no link opens the
+        // hand-typed form exactly as before.
+        if (sharedPrefill.url) {
+          openImportFromUrl({ url: sharedPrefill.url, shared: true, prefill: sharedPrefill });
+        } else {
+          MCRecipeForm.open(sharedPrefill);
+        }
+      }, 0);
     }
   }
 
@@ -4837,6 +4863,10 @@
   // re-trigger the share flow. Returns { title, description } or null.
   // Called at the very top of init() — see the comment there for why timing
   // matters here specifically.
+  function firstLink(str) {
+    var m = String(str || "").match(/https?:\/\/[^\s<>"']+/i);
+    return m ? m[0].replace(/[).,;!?\]]+$/, "") : "";
+  }
   function readSharedRecipeParams() {
     var p = new URLSearchParams(location.search);
     var title = p.get("shared_title") || "";
@@ -4853,7 +4883,11 @@
     // and text (plus the URL, so the source isn't lost) becomes the starting
     // description instead of being discarded.
     var description = [text, url].filter(Boolean).join("\n\n");
-    return { title: title, description: description };
+    // The link to import: shared_url when the sender filled it, else the
+    // first http(s) link in the text or title. Android's Chrome leaves `url`
+    // empty and puts the link in `text` (sometimes `title`).
+    var link = /^https?:\/\//i.test(url) ? url : firstLink(text) || firstLink(title);
+    return { title: title, description: description, url: link || "" };
   }
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", init);

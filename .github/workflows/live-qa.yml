@@ -1,0 +1,109 @@
+name: Live QA (nightly)
+
+# Issue #170. Every merge to main deploys straight to GitHub Pages, and every
+# other check runs against the repo tree on localhost. This one drives the
+# DEPLOYED cookbook -- its live service worker and the precache list CI
+# regenerates on deploy -- with tools/smoke-test.js, so a break that exists
+# only on the live origin is noticed within a day instead of in the kitchen.
+#
+# Modelled on MC Training's live-qa.yml, including its #435 fix: any failure
+# leaves an issue, not only a failing scenario, so a site that did not
+# answer or an install that failed is never a red run nobody sees.
+# Read-only: fresh, signed-out browser contexts, no cook's data.
+
+on:
+  schedule:
+    - cron: '43 8 * * *'     # 04:43 New York (EDT); 03:43 in winter
+  workflow_dispatch:
+    inputs:
+      base:
+        description: 'Site to test (default: the live cookbook)'
+        required: false
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: live-qa
+  cancel-in-progress: false
+
+jobs:
+  live:
+    name: Smoke test against the live site
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      BASE: ${{ github.event.inputs.base || 'https://mcross2298.github.io/Mikes-Cookbook' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # One retry absorbs a runner network blip; a second failure fails the
+      # job, and the issue step below says so.
+      - name: Install Playwright
+        id: setup
+        continue-on-error: true
+        run: |
+          npm init -y >/dev/null
+          npm install --no-save playwright@^1
+          npx playwright install --with-deps chromium
+      - name: Install Playwright (retry)
+        id: setup2
+        if: steps.setup.outcome == 'failure'
+        run: |
+          echo "::warning::The Playwright install failed once; retrying it."
+          sleep 20
+          npm install --no-save playwright@^1
+          npx playwright install --with-deps chromium
+
+      - name: Wait for the site
+        id: site
+        run: |
+          for i in $(seq 1 20); do
+            curl -sf "$BASE/index.html" >/dev/null && exit 0
+            sleep 15
+          done
+          echo "::error::$BASE/index.html did not answer"; exit 1
+
+      - name: Smoke test
+        id: smoke
+        run: node tools/smoke-test.js "$BASE" 2>&1 | tee smoke.log; exit ${PIPESTATUS[0]}
+
+      - name: Open or update the live-qa issue
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SITE: ${{ steps.site.outcome }}
+          SETUP: ${{ steps.setup2.outcome }}
+          SMOKE: ${{ steps.smoke.outcome }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ "$SMOKE" = failure ]; then
+            KIND=smoke
+            TITLE="Live QA: smoke test failing on the live site"
+            FAILS=$(grep '^FAIL ' smoke.log | head -20 | sed 's/^/- /')
+            BODY=$(printf 'Nightly live QA against %s failed.\n\n%s\n\nRun: %s\n\nClose this once the site passes again.' "$BASE" "${FAILS:-(see the run log)}" "$RUN_URL")
+          elif [ "$SITE" = failure ]; then
+            KIND=site-down
+            TITLE="Live QA: the live cookbook did not answer"
+            BODY=$(printf '**Needs you today.** %s/index.html did not answer for 5 minutes, so the live cookbook may be down.\n\nRun: %s\n\nClose this once the site answers again.' "$BASE" "$RUN_URL")
+          elif [ "$SETUP" = failure ]; then
+            KIND=setup
+            TITLE="Live QA: could not run (Playwright install failed twice)"
+            BODY=$(printf 'The Playwright install failed twice, so nothing ran. This says nothing about the live cookbook; it can wait for the next night.\n\nRun: %s' "$RUN_URL")
+          else
+            KIND=setup
+            TITLE="Live QA: could not run"
+            BODY=$(printf 'Nightly live QA failed before the smoke test, in a step other than setup or the site check (look at the run).\n\nRun: %s' "$RUN_URL")
+          fi
+          MARK="<!-- live-qa:$KIND -->"
+          gh label create live-qa --color D93F0B --description "Found by Live QA" 2>/dev/null || true
+          NUM=$(gh api "repos/$GITHUB_REPOSITORY/issues?state=open&labels=live-qa&per_page=100" \
+                  --jq ".[] | select(.body // \"\" | contains(\"$MARK\")) | .number" | head -1)
+          if [ -n "$NUM" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/issues/$NUM/comments" -f body="$BODY"
+          else
+            gh api "repos/$GITHUB_REPOSITORY/issues" -f title="$TITLE" -f body="$BODY
+
+          $MARK" -f "labels[]=live-qa"
+          fi

@@ -21,10 +21,12 @@
 
    Usage:
      python3 -m http.server 8765 &
-     node tools/smoke-test.js
+     node tools/smoke-test.js [base-url]     # default http://localhost:8765
    ========================================================================== */
 const { chromium } = require('playwright');
-const B = 'http://localhost:8765';
+// The base URL is optional (issue #170): .github/workflows/live-qa.yml passes
+// the live site's address so the same scenarios run against what cooks load.
+const B = (process.argv[2] || 'http://localhost:8765').replace(/\/+$/, '');
 let fails = 0;
 const ok = (n, c) => { console.log((c ? 'PASS ' : 'FAIL ') + n); if (!c) fails++; };
 
@@ -64,8 +66,10 @@ const ok = (n, c) => { console.log((c ? 'PASS ' : 'FAIL ') + n); if (!c) fails++
 
   // ── Web Share Target (manifest.json share_target → handleSharedRecipe) ──
   // manifest.json registers index.html as a share target with these three
-  // GET params; a share from another app should open the Add Recipe form
-  // prefilled rather than the cook retyping a link they just shared in.
+  // GET params. A share carrying a link opens the link importer with it
+  // filled in (issue #174) — one tap from an imported recipe — with a way
+  // back to the hand-typed form the share used to open. A share with no link
+  // still opens that form prefilled.
   errors.length = 0;
   await page.goto(B + '/index.html?shared_title=' + encodeURIComponent('Grandma\'s Chili') +
     '&shared_text=' + encodeURIComponent('so good') +
@@ -73,14 +77,37 @@ const ok = (n, c) => { console.log((c ? 'PASS ' : 'FAIL ') + n); if (!c) fails++
     { waitUntil: 'networkidle' });
   await page.waitForTimeout(400);
   ok('share target: no JS errors', errors.length === 0 || (console.log(errors), false));
-  ok('share target: Add Recipe form opened', await page.locator('.recipe-form').count() === 1);
+  ok('share target: a shared link opens the link importer', await page.locator('.import-dialog').count() === 1);
+  ok('share target: the shared link is filled in',
+    await page.locator('.import-dialog .rf-input').inputValue().catch(() => '') === 'https://example.com/chili');
+  ok('share target: the shared_* params are stripped from the URL after opening',
+    !/shared_title=/.test(page.url()));
+  await page.locator('.import-dialog .rf-secondary').click();
+  await page.waitForTimeout(300);
+  ok('share target: "Type it in instead" opens the Add Recipe form', await page.locator('.recipe-form').count() === 1);
   const sharedTitleVal = await page.locator('.recipe-form .rf-body input').first().inputValue().catch(() => '');
   ok('share target: title prefilled from shared_title', sharedTitleVal === "Grandma's Chili");
   const sharedDescVal = await page.locator('.recipe-form .rf-body textarea').first().inputValue().catch(() => '');
   ok('share target: description carries the shared text and URL',
     sharedDescVal.indexOf('so good') >= 0 && sharedDescVal.indexOf('https://example.com/chili') >= 0);
-  ok('share target: the shared_* params are stripped from the URL after opening',
-    !/shared_title=/.test(page.url()));
+
+  // Android's Chrome leaves `url` empty and puts the link in `text`.
+  errors.length = 0;
+  await page.goto(B + '/index.html?shared_title=' + encodeURIComponent('Smash Burgers') +
+    '&shared_text=' + encodeURIComponent('Try these https://example.com/burgers?x=1.'),
+    { waitUntil: 'networkidle' });
+  await page.waitForTimeout(400);
+  ok('share target (Android shape): link found in text opens the importer with it filled in',
+    await page.locator('.import-dialog .rf-input').inputValue().catch(() => '') === 'https://example.com/burgers?x=1');
+
+  // A share with no link at all keeps the old path.
+  errors.length = 0;
+  await page.goto(B + '/index.html?shared_title=' + encodeURIComponent('Nana\'s Pie') +
+    '&shared_text=' + encodeURIComponent('from the recipe card'),
+    { waitUntil: 'networkidle' });
+  await page.waitForTimeout(400);
+  ok('share target (no link): opens the Add Recipe form, not the importer',
+    await page.locator('.recipe-form').count() === 1 && await page.locator('.import-dialog').count() === 0);
 
   // ── Recipe capture: "Paste a link" (#146 mc-import.js + #147 the edge
   // function + the chooser/dialog wiring that connects them) ─────────────
@@ -277,6 +304,25 @@ const ok = (n, c) => { console.log((c ? 'PASS ' : 'FAIL ') + n); if (!c) fails++
   ok('recipe: a full quota on a heart tap surfaces the storage-full toast',
     !!recipeQuotaToast && /storage is full/i.test(recipeQuotaToast));
   ok('recipe: no JS errors from the simulated quota failure', errors.length === 0 || (console.log(errors), false));
+
+  // ── ▸ Cook in the header (issue #172) ────────────────────────────────
+  // Cooking Mode used to be reachable only from the Method card on the third
+  // sub-tab, below the ingredient list. The header button is on screen at
+  // 390x844 and at 320x568, and one tap enters Cooking Mode.
+  for (const vp of [{ width: 390, height: 844 }, { width: 320, height: 568 }]) {
+    errors.length = 0;
+    await page.setViewportSize(vp);
+    await page.goto(B + '/recipe.html?id=' + id, { waitUntil: 'networkidle' });
+    await page.waitForTimeout(300);
+    const cookBox = await page.locator('#header .r-cook').boundingBox().catch(() => null);
+    ok('header cook (' + vp.width + '): ▸ Cook is above the fold on the default tab',
+      !!cookBox && cookBox.y >= 0 && cookBox.y + cookBox.height <= vp.height && cookBox.x + cookBox.width <= vp.width);
+    await page.locator('#header .r-cook').click();
+    await page.waitForTimeout(300);
+    ok('header cook (' + vp.width + '): one tap enters Cooking Mode', await page.locator('#cook').count() === 1);
+    ok('header cook (' + vp.width + '): no JS errors', errors.length === 0 || (console.log(errors), false));
+  }
+  await page.setViewportSize({ width: 1280, height: 720 });   // Playwright's default, which the scenarios below were written against
 
   // ── ?cook=1 deep link ──────────────────────────────────────────────
   errors.length = 0;
