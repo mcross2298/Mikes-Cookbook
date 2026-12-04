@@ -796,7 +796,30 @@
       }, 1800);
     });
 
+    // Cooking Mode from the header (issue #172). Its only other entry is the
+    // Method card's button on the third sub-tab, below the whole ingredient
+    // list: 2 taps plus 1–3 screens of scrolling on every recipe opened
+    // outside the Today card. The header paints from the index before the
+    // detail shard carrying the steps has loaded, so the button shows unless
+    // the steps are known to be absent, and waits for them if it has to.
+    var cookBtn = null;
+    var detailKnown = !window.MCData || MCData.hasDetail(r.recipe_id);
+    if (!detailKnown || (r.instructions && r.instructions.length)) {
+      cookBtn = el("button", "r-cook", "▸ Cook");
+      cookBtn.type = "button";
+      cookBtn.setAttribute("aria-label", "Start Cooking Mode");
+      cookBtn.addEventListener("click", function () {
+        if (r.instructions && r.instructions.length) { enterCook(r); return; }
+        if (!window.MCData) return;
+        MCData.ensureDetail(r.recipe_id).then(function (ok) {
+          if (ok && r.instructions && r.instructions.length) enterCook(r);
+          else toast("Couldn’t load this recipe’s steps — check your connection");
+        });
+      });
+    }
+
     var actions = el("div", "r-nav-actions");
+    if (cookBtn) actions.appendChild(cookBtn);
     actions.appendChild(heart);
     actions.appendChild(planBtn);
     nav.appendChild(actions);

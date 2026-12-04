@@ -181,6 +181,132 @@ for (const route of routes) {
 }
 await ctx.close();
 
+/* ── Overlay pass (issue #175) ───────────────────────────────────────────
+   The routes above are measured at rest, and no route opens a sheet, so
+   every defect that lives inside an overlay was outside this gate: Plan my
+   week's 27 under-floor controls (#168) and the pantry amount editor's Unit
+   field running 118-188px off screen (#173) were both found by Live QA, not
+   here. This opens each overlay reachable from Home, the Planner and a
+   recipe, at 390 and 320 wide, and counts two things inside the overlay:
+   controls under the 44px floor (same measurement as above) and controls
+   whose right edge is past the screen. Overlays that need state (a planned
+   meal, a pantry staple) are seeded the way tools/smoke-test.js seeds them.
+   Its own ratchet, OVERLAY_KNOWN below, because it measures new ground. */
+const overlayFailures = [];
+const overlays = [
+  { name: 'Add Recipe form', root: '.recipe-form', open: async (p) => {
+      await shellAt(p, '#home');
+      await p.locator('.home-mod', { hasText: 'Add Recipe' }).click();
+      await p.locator('.rf-chooser .home-mod', { hasText: 'Type it in' }).click();
+  } },
+  { name: 'Paste a link', root: '.import-dialog', open: async (p) => {
+      await shellAt(p, '#home');
+      await p.locator('.home-mod', { hasText: 'Add Recipe' }).click();
+      await p.locator('.rf-chooser .home-mod', { hasText: 'Paste a link' }).click();
+  } },
+  { name: 'Plan my week', root: '.smw-overlay', open: async (p) => {
+      await shellAt(p, '#planner');
+      await p.locator('.plan-smart-btn').first().click();
+  } },
+  { name: 'pantry amount editor', root: '.pantry-qty-overlay', open: async (p) => {
+      await seedPlan(p, true);
+      await shellAt(p, '#planner');
+      await p.locator('#screen-planner').getByRole('button', { name: 'Grocery' }).first().click().catch(() => {});
+      await p.waitForTimeout(300);
+      await p.locator('.pantry-foot-head').click().catch(() => {});
+      await p.waitForTimeout(200);
+      await p.locator('.pantry-foot-list .grocery-setqty:not(.disabled)').first().click();
+  } },
+  { name: 'cook timeline', root: '.timeline-overlay', open: async (p) => {
+      await shellAt(p, '#home');
+      await p.evaluate(() => {
+        const two = window.RECIPES.filter(r => r.prep_time_mins + r.cook_time_mins > 0).slice(0, 2);
+        window.MCTimeline.open(two.map(r => ({ recipeId: r.recipe_id, title: r.title, icon: r.icon,
+          totalMins: r.prep_time_mins + r.cook_time_mins })));
+      });
+  } }
+];
+
+async function shellAt(p, hash) {
+  await p.goto(`http://localhost:${PORT}/index.html${hash}`, { waitUntil: 'networkidle' });
+  await p.reload({ waitUntil: 'networkidle' });
+  await p.waitForTimeout(200);
+}
+async function seedPlan(p, withPantry) {
+  await p.goto(`http://localhost:${PORT}/index.html`, { waitUntil: 'networkidle' });
+  await p.evaluate(async (withPantry) => {
+    await window.MCData.ensureAll();
+    const r = window.RECIPES.find(x => {
+      const by = x.ingredients_by_serving || {};
+      return (by['serving_' + (x.native_serving || 2)] || by[Object.keys(by)[0]] || []).length > 0;
+    });
+    const by = r.ingredients_by_serving;
+    const tier = by['serving_' + (r.native_serving || 2)] || by[Object.keys(by)[0]];
+    localStorage.setItem('mc-cookbook:tourSeen', '1');
+    localStorage.setItem('mc-cookbook:mealplan', JSON.stringify({ meals: [{ uid: 'a11y', id: r.recipe_id,
+      serving: r.native_serving || 2, day: 'Mon', slot: 'Dinner', completed: false, completedAt: null }] }));
+    if (withPantry) localStorage.setItem('mc-cookbook:pantry',
+      JSON.stringify(tier.map(i => (i.item || '').trim().toLowerCase())));
+  }, withPantry);
+}
+
+for (const width of [390, 320]) {
+  for (const ov of overlays) {
+    const octx = await browser.newContext({ viewport: { width, height: width === 320 ? 568 : 844 } });
+    const p = await octx.newPage();
+    p.on('pageerror', e => jsErrors.push(`${ov.name} @${width}: ${e.message}`));
+    let opened = false;
+    try {
+      await ov.open(p);
+      await p.waitForSelector(ov.root, { timeout: 4000 });
+      await p.waitForTimeout(250);
+      opened = true;
+    } catch (e) {
+      overlayFailures.push(`[open] ${ov.name} @${width} — could not be opened (${String(e.message).split('\n')[0]})`);
+    }
+    if (opened) {
+      const found = await p.evaluate((rootSel) => {
+        const root = document.querySelector(rootSel);
+        const out = [];
+        root.querySelectorAll('button,a[href],input,select,textarea,[role=button]').forEach(el => {
+          const cs = getComputedStyle(el);
+          if (cs.visibility === 'hidden' || cs.display === 'none') return;
+          const r = el.getBoundingClientRect();
+          if (!r.width || !r.height) return;
+          const before = getComputedStyle(el, '::before');
+          const hasFloor = before.content !== 'none' && before.position === 'absolute';
+          const effW = hasFloor ? Math.max(r.width, parseFloat(before.width) || 0) : r.width;
+          const effH = hasFloor ? Math.max(r.height, parseFloat(before.height) || 0) : r.height;
+          const cls = (el.className.toString() || el.tagName).slice(0, 40);
+          const label = (el.textContent || el.getAttribute('aria-label') || el.placeholder || el.id || '').trim().slice(0, 30);
+          // A text field is tapped anywhere along its width, so only its height has a floor.
+          const isField = /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName);
+          if (effH < 44 || (!isField && effW < 44)) out.push({ kind: 'target', cls, label, h: Math.round(effH), w: Math.round(effW) });
+          if (r.right > innerWidth + 0.5) out.push({ kind: 'offscreen', cls, label, over: Math.round(r.right - innerWidth) });
+        });
+        return out;
+      }, ov.root);
+      // Counted per (overlay, width, kind, control class), not per label:
+      // Plan my week fills its grid at random, so a per-title count would
+      // move between runs of the same tree. The first label is kept for
+      // the printout.
+      const seen = new Set();
+      for (const t of found) {
+        const key = `${t.kind}|${t.cls}`;
+        if (seen.has(key)) continue;
+        if (t.kind === 'target' && TARGET_EXEMPT.some(e => e.match.test(t.cls) && (!e.ok || e.ok(t)))) continue;
+        seen.add(key);
+        if (t.kind === 'target') {
+          overlayFailures.push(`[target] ${ov.name} @${width} .${t.cls} — ${t.h}x${t.w}px, needs 44 ("${t.label}")`);
+        } else {
+          overlayFailures.push(`[offscreen] ${ov.name} @${width} .${t.cls} — ${t.over}px past the screen edge ("${t.label}")`);
+        }
+      }
+    }
+    await octx.close();
+  }
+}
+
 await browser.close();
 server.close();
 
@@ -220,4 +346,24 @@ if (unique.length > KNOWN_FAILURES) {
     'exception, add it to TARGET_EXEMPT above rather than raising this number.\n');
   process.exit(1);
 }
-console.log('check-a11y: within the ratchet ceiling, no JS errors.');
+
+/* Measured when this pass landed: 46 on the tree before #173's fix (it names
+   that bug: the pantry editor's Unit field 118px / 188px past a 390 / 320
+   screen), 44 on main @ 6a9ddcd, 32 once .picker-close got its 44px floor in
+   the same change, and 24 once the Add Recipe / Paste a link fields got a
+   44px min-height (CI's fonts put four of them at 43px, which a sandbox
+   run at 44px could not see). Like KNOWN_FAILURES, it may only fall. An overlay that
+   cannot be opened at all counts as a failure, so a renamed button can't
+   quietly turn this pass into a no-op. Most of what's left is Plan my week,
+   held on the owner's call in #168. */
+const OVERLAY_KNOWN = 24;
+const overlayUnique = [...new Set(overlayFailures)];
+console.log(`\ncheck-a11y: ${overlayUnique.length} overlay problem(s) across ${overlays.length} overlays x 2 widths ` +
+  `(ratchet ceiling: ${OVERLAY_KNOWN})`);
+for (const f of overlayUnique) console.log('  • ' + f);
+if (overlayUnique.length > OVERLAY_KNOWN) {
+  console.error(`\ncheck-a11y: ${overlayUnique.length} overlay problems exceeds the recorded ceiling of ${OVERLAY_KNOWN} — ` +
+    'a control inside a sheet regressed under the 44px floor or off the screen edge.\n');
+  process.exit(1);
+}
+console.log('check-a11y: within both ratchet ceilings, no JS errors.');
