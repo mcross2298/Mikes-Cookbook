@@ -176,6 +176,46 @@ function count(q) { return S.query(q, RECIPES).length; }
   ok('8b. worst-case 3-token fuzzy query stays under budget (<80ms)', perQuery3 < 80);
 }
 
+/* ── 9. A swapped pair of adjacent letters is ONE typo (issue #169) ──────── */
+// Plain Levenshtein counts a swap as two edits, and a 5–6 letter word's budget
+// is one, so the commonest phone typo never matched: "staek" found nothing
+// while "steak" found 28 recipes, and 719 of 764 such swaps across the
+// catalog's 5–6 letter title/tag words came back empty.
+{
+  eq('9a. distance("staek","steak") is 1 — one adjacent swap', S.levenshtein('staek', 'steak', 2), 1);
+  eq('9b. distance("ab","ba") is 1', S.levenshtein('ab', 'ba', 2), 1);
+  eq('9c. a non-adjacent swap is still 2 ("abcde"→"dbcae")', S.levenshtein('abcde', 'dbcae', 3), 2);
+  eq('9d. substitution distance unchanged ("pork","york")', S.levenshtein('pork', 'york', 2), 1);
+  const steak = count('steak');
+  ok('9e. "staek" finds steak recipes (was 0)', count('staek') > 0);
+  eq('9f. "staek" finds the same set as "steak"', count('staek'), steak);
+  ok('9g. "baocn" finds bacon recipes (was 0)', count('baocn') > 0 && count('baocn') === count('bacon'));
+
+  // The whole-catalog sweep the issue measured: every distinct 5–6 letter
+  // word from titles and tags that returns results, every adjacent swap of it.
+  const words = new Set();
+  RECIPES.forEach((r) => {
+    (String(r.title) + ' ' + (r.tags || []).join(' ')).toLowerCase().match(/[a-z]+/g)
+      ?.forEach((w) => { if (w.length >= 5 && w.length <= 6) words.add(w); });
+  });
+  let typos = 0, empty = 0; const examples = [];
+  words.forEach((w) => {
+    if (!count(w)) return;
+    const seen = new Set();
+    for (let i = 0; i < w.length - 1; i++) {
+      if (w[i] === w[i + 1]) continue;
+      const t = w.slice(0, i) + w[i + 1] + w[i] + w.slice(i + 2);
+      if (seen.has(t)) continue; seen.add(t);
+      typos++;
+      if (!count(t)) { empty++; if (examples.length < 5) examples.push(t); }
+    }
+  });
+  console.log('  transposition sweep: ' + typos + ' single-swap typos, ' + empty + ' with zero results');
+  ok('9h. sweep covered a real corpus (>500 typos)', typos > 500);
+  eq('9i. no single adjacent swap of a 5–6 letter catalog word returns zero results' +
+    (examples.length ? ' (e.g. ' + examples.join(', ') + ')' : ''), empty, 0);
+}
+
 console.log(fail
   ? 'test-mc-search: ' + fail + ' FAILED, ' + pass + ' passed'
   : 'test-mc-search: all ' + pass + ' assertions passed');

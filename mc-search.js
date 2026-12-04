@@ -56,26 +56,38 @@
     return m || [];
   }
 
-  /* ── bounded Levenshtein distance, early-exits past the max ──────────── */
-  // Two reused row buffers rather than fresh arrays per call — this now only
-  // runs once per (query token × vocabulary word), not once per (recipe ×
-  // field × word), but the buffers stay reused regardless since it's still
-  // called at real volume on every keystroke that needs fuzzy resolution.
-  var levRowA = [], levRowB = [];
+  /* ── bounded edit distance (optimal string alignment), early-exits ──── */
+  // Levenshtein plus one more operation: swapping two ADJACENT letters costs
+  // 1, not 2 (Damerau's optimal-string-alignment variant). Without it the
+  // most common phone typo never matched a 5–6 letter word, whose budget is
+  // 1 edit: "staek" found nothing while "steak" found 28 recipes, and 719 of
+  // 764 single swaps across the catalog's 5–6 letter title/tag words returned
+  // zero results (Cookbook issue #169). The row-minimum early exit stays
+  // safe: a transposition reads row i-2, and if every cell of row i is over
+  // the budget then so was the cell of row i-2 it would build on.
+  // Three reused row buffers rather than fresh arrays per call — this runs
+  // once per (query token × vocabulary word), on every keystroke that needs
+  // fuzzy resolution.
+  var levRowA = [], levRowB = [], levRowC = [];
   function levenshtein(a, b, max) {
     if (Math.abs(a.length - b.length) > max) return max + 1;
-    var prev = levRowA, cur = levRowB;
+    var prev2 = levRowC, prev = levRowA, cur = levRowB;
     for (var j = 0; j <= b.length; j++) prev[j] = j;
     for (var i = 1; i <= a.length; i++) {
       cur[0] = i;
       var rowMin = cur[0];
       for (var k = 1; k <= b.length; k++) {
         var cost = a.charAt(i - 1) === b.charAt(k - 1) ? 0 : 1;
-        cur[k] = Math.min(prev[k] + 1, cur[k - 1] + 1, prev[k - 1] + cost);
-        if (cur[k] < rowMin) rowMin = cur[k];
+        var d = Math.min(prev[k] + 1, cur[k - 1] + 1, prev[k - 1] + cost);
+        if (i > 1 && k > 1 && a.charAt(i - 1) === b.charAt(k - 2) &&
+            a.charAt(i - 2) === b.charAt(k - 1) && prev2[k - 2] + 1 < d) {
+          d = prev2[k - 2] + 1;   // adjacent transposition
+        }
+        cur[k] = d;
+        if (d < rowMin) rowMin = d;
       }
       if (rowMin > max) return max + 1;    // whole row exceeded the budget
-      var tmp = prev; prev = cur; cur = tmp;
+      var tmp = prev2; prev2 = prev; prev = cur; cur = tmp;
     }
     return prev[b.length];
   }
