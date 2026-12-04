@@ -350,11 +350,13 @@ if (unique.length > KNOWN_FAILURES) {
 /* Measured when this pass landed: 46 on the tree before #173's fix (it names
    that bug: the pantry editor's Unit field 118px / 188px past a 390 / 320
    screen), 44 on main @ 6a9ddcd, 32 once .picker-close got its 44px floor in
-   the same change. Like KNOWN_FAILURES, it may only fall. An overlay that
+   the same change, and 24 once the Add Recipe / Paste a link fields got a
+   44px min-height (CI's fonts put four of them at 43px, which a sandbox
+   run at 44px could not see). Like KNOWN_FAILURES, it may only fall. An overlay that
    cannot be opened at all counts as a failure, so a renamed button can't
    quietly turn this pass into a no-op. Most of what's left is Plan my week,
    held on the owner's call in #168. */
-const OVERLAY_KNOWN = 32;
+const OVERLAY_KNOWN = 24;
 const overlayUnique = [...new Set(overlayFailures)];
 console.log(`\ncheck-a11y: ${overlayUnique.length} overlay problem(s) across ${overlays.length} overlays x 2 widths ` +
   `(ratchet ceiling: ${OVERLAY_KNOWN})`);

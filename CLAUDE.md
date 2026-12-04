@@ -786,7 +786,9 @@ anything reaching production):
       edge, per control class (Plan my week's grid is random, so per-label
       counts would move). Its own ratchet, `OVERLAY_KNOWN`: 46 on the tree
       before #173's fix (it names that Unit field, 118/188px off screen), 44 on
-      main, **32** once `.picker-close` got its 44px floor in the same change.
+      main, 32 once `.picker-close` got its 44px floor, and **24** once the
+      recipe-form fields got a 44px `min-height` (under CI's fonts four of
+      them measured 43px, so the first CI run counted 40).
       An overlay that won't open counts as a failure.
       **Ratcheted 84 → 62** by the end-to-end audit's A-05 pass, and its new
       `qt-dot` exemption was itself proven to have teeth: stripping the dots'

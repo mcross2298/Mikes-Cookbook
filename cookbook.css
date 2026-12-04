@@ -2491,6 +2491,9 @@ body.picking { overflow: hidden; }
 .rf-ing-unit { flex: 0 0 62px; width: 62px; }
 .rf-ing-item { flex: 1 1 130px; min-width: 110px; }
 .rf-ing-cat  { flex: 0 0 104px; width: 104px; font-size: 12px; padding: 9px 24px 9px 10px; }
+/* #175: every Add Recipe / Paste a link field clears the 44px floor by its own
+   box, not by its text's line height — that came out 43px under CI's fonts. */
+.rf-input, .rf-select, .rf-ing-cat { min-height: 44px; box-sizing: border-box; }
 
 /* Step rows: numbered, with optional title + detail */
 .rf-step-wrap { display: flex; flex-direction: column; gap: 12px; }
