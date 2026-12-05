@@ -22,4 +22,8 @@ rolling draft PR (`claude/ci-decision-log`).
 - YYYY-MM-DD — #<issue> <title> — APPROVED | REJECTED | DEFERRED — <owner's reason>
 -->
 
-_No decisions yet._
+- 2026-12-04 — #175 CI idea: every overlay's way out is a full-size tap, and the touch gate opens overlays — APPROVED (shipped) — no reason given
+- 2026-12-04 — #174 CI idea: a recipe shared from another app imports in one tap — APPROVED (shipped) — no reason given
+- 2026-12-04 — #172 CI idea: Cooking Mode is one tap from opening a recipe — APPROVED (shipped) — no reason given
+- 2026-12-04 — #170 CI idea: a broken live deploy is noticed within a day — APPROVED (shipped) — no reason given
+- 2026-12-04 — #169 CI idea: a swapped-letter typo still finds the recipe — APPROVED (shipped) — "build it" (approved 2026-11-30)
