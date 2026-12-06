@@ -1492,7 +1492,7 @@ button.col-back { appearance: none; -webkit-appearance: none;
 .search-box {
   width: 100%; font-family: inherit; font-size: 15px; color: var(--on-dark);
   background: var(--bg-elev); border: 1px solid var(--line-dark); border-radius: 12px;
-  padding: 12px 14px; outline: none;
+  padding: 12px 14px; outline: none; min-height: 44px;
 }
 .search-box::placeholder { color: var(--on-dark-dim); }
 .search-box:focus { border-color: rgba(var(--accent-rgb),0.5); }
