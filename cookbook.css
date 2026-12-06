@@ -1492,7 +1492,7 @@ button.col-back { appearance: none; -webkit-appearance: none;
 .search-box {
   width: 100%; font-family: inherit; font-size: 15px; color: var(--on-dark);
   background: var(--bg-elev); border: 1px solid var(--line-dark); border-radius: 12px;
-  padding: 12px 14px; outline: none;
+  padding: 12px 14px; outline: none; min-height: 44px;
 }
 .search-box::placeholder { color: var(--on-dark-dim); }
 .search-box:focus { border-color: rgba(var(--accent-rgb),0.5); }
@@ -2168,6 +2168,30 @@ body.cooking .home-fab { display: none; } /* hide the Home anchor while cooking 
 .smw-chip-regen:hover { color: var(--accent); border-color: rgba(var(--accent-rgb), 0.5); }
 .smw-chip-remove:hover { color: #ff5a6e; border-color: rgba(255,90,110,0.5); }
 .smw-chip-regen:active, .smw-chip-remove:active { transform: scale(0.9); }
+
+/* Issue #168: every control in Plan my week reaches the 44px touch floor.
+   ↻ and × sit 10px apart, so two centered 44px floors on 26px buttons would
+   overlap; they grow to 36px instead and each carries a 44px floor, whose
+   centers are 46px apart. The meal title is ellipsized (overflow: hidden
+   would clip a ::before), so it gets a 44px line box. The rest sit in rows
+   with gaps and grow in place. */
+.smw-chip .plan-chip-title { line-height: 44px; }
+.smw-chip-regen, .smw-chip-remove { position: relative; width: 36px; height: 36px; font-size: 15px; }
+.smw-chip-regen::before, .smw-chip-remove::before, .smw-prep-dismiss::before {
+  content: ""; position: absolute; top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  width: 100%; height: 100%; min-width: 44px; min-height: 44px;
+}
+.smw-prep-dismiss { position: relative; }
+.smw-mode-bar .serving-opt, .smw-scope-select, .smw-regen-all-btn, .smw-trim-btn,
+.plan-smart-btn { min-height: 44px; }
+/* The larger buttons cost the title 20px; on a 320px phone that left about
+   40px of name. There, the slot label goes above the meal instead of beside
+   it, so the meal row gets the full width. */
+@media (max-width: 359px) {
+  .smw-day .plan-slot { flex-direction: column; align-items: stretch; gap: 4px; }
+  .smw-day .plan-slot-label { flex: none; padding-top: 0; }
+}
 
 .smw-actions { display: flex; flex-direction: column; gap: 10px; padding: 4px 20px calc(20px + env(safe-area-inset-bottom)); }
 .smw-confirm-btn { margin: 0; }

@@ -333,8 +333,10 @@ if (jsErrors.length) {
    are now completely clean: the twelve pager dots, the step tour's back button
    and Skip link, and the Executive Summary's back button and seven jump links
    all clear the floor (see quick-tour.css / quick-tour-overview.html). A
-   ratchet only means something if it is actually ratcheted when work lands. */
-const KNOWN_FAILURES = 62;
+   ratchet only means something if it is actually ratcheted when work lands.
+   Lowered 62 -> 59 by #168 (main measured 60; #168 fixed the shell's 43px
+   "Plan my week" button). */
+const KNOWN_FAILURES = 59;
 
 const unique = [...new Set(failures)];
 console.log(`check-a11y: ${unique.length} touch-target problem(s) across ${routes.length} routes ` +
@@ -354,9 +356,10 @@ if (unique.length > KNOWN_FAILURES) {
    44px min-height (CI's fonts put four of them at 43px, which a sandbox
    run at 44px could not see). Like KNOWN_FAILURES, it may only fall. An overlay that
    cannot be opened at all counts as a failure, so a renamed button can't
-   quietly turn this pass into a no-op. Most of what's left is Plan my week,
-   held on the owner's call in #168. */
-const OVERLAY_KNOWN = 24;
+   quietly turn this pass into a no-op. Lowered 24 -> 6 by #168, which
+   cleared every Plan my week control; what's left is Add Recipe's accent
+   swatches and its "+ Add ingredient" button. */
+const OVERLAY_KNOWN = 6;
 const overlayUnique = [...new Set(overlayFailures)];
 console.log(`\ncheck-a11y: ${overlayUnique.length} overlay problem(s) across ${overlays.length} overlays x 2 widths ` +
   `(ratchet ceiling: ${OVERLAY_KNOWN})`);
