@@ -278,7 +278,9 @@ generation automatically.
   Not now), instead of requiring Mike to find and tap the button first. A UX trigger change on
   top of code that already existed (`smw*` scoring in `cookbook-home.js`), not new generation
   logic. New `mc-cookbook:mealplan:autodraft-dismissed` key backs the cooldown; it clears the
-  moment a real plan is built.
+  moment a real plan is built. **Dinners only since 2026-12-08** (owner decision): the draft used the
+  planner's "all" scope, so one tap planned 21 meals and a ~160-row grocery list on a fresh phone.
+  It now drafts the seven dinners; the planner's scope chips still add breakfast and lunch.
 - **Macro-trend bias.** ✅ **Shipped (2026-07-15, via bridge roadmap B2).** Reads
   `mc-cookbook:mealplan:macrohistory` (last 14 days, needs ≥4 days of real data to trust a trend)
   and bumps the Macro Smart Generator's per-day protein target +12g when the trailing average is

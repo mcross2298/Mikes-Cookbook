@@ -1703,8 +1703,13 @@
   // waiting for a button tap), not a new generator. The grid is cached in
   // homeAutoDraftGrid so Regenerate re-rolls it but a re-render (e.g. tab switch)
   // doesn't silently swap the draft out from under the cook.
+  // Dinners only (owner decision, 2026-12-08). The one-tap draft used the
+  // planner's "all" scope — 21 meals and a ~160-row grocery list on a fresh
+  // phone, which is a list nobody shops. Seven dinners is the habit to build;
+  // "Open planner" still adds breakfast/lunch with the scope chips.
+  var AUTODRAFT_SCOPE = "dinner";
   function renderAutoDraftCard() {
-    if (!homeAutoDraftGrid) homeAutoDraftGrid = wkGenerateWeek("all", "balanced").grid;
+    if (!homeAutoDraftGrid) homeAutoDraftGrid = wkGenerateWeek(AUTODRAFT_SCOPE, "balanced").grid;
     var grid = homeAutoDraftGrid;
     var mealCount = grid.length;
     var recipeCount = Array.from(new Set(grid.map(function (g) { return g.id; }))).length;
@@ -1714,7 +1719,7 @@
       '<p class="autodraft-eyebrow">✨ Drafted for you</p>' +
       '<h3 class="autodraft-title">This week, ready to review</h3>' +
       '<p class="autodraft-text">' +
-        esc(mealCount + (mealCount === 1 ? " meal" : " meals") + " across " +
+        esc(mealCount + (mealCount === 1 ? " dinner" : " dinners") + " across " +
             recipeCount + (recipeCount === 1 ? " recipe" : " recipes") +
             " — a Balanced Smart Week, picked to avoid repeats.") +
       "</p>";
@@ -1723,7 +1728,7 @@
     var use = el("button", "autodraft-use", "Use this week");
     use.type = "button";
     use.addEventListener("click", function () {
-      var scope = SMART_SCOPES.filter(function (s) { return s.key === "all"; })[0];
+      var scope = SMART_SCOPES.filter(function (s) { return s.key === AUTODRAFT_SCOPE; })[0];
       commitSmartWeek(grid, scope.slots);
       homeAutoDraftGrid = null;
       renderHome();
@@ -1731,7 +1736,7 @@
     var regen = el("button", "autodraft-regen", "🔀 Regenerate");
     regen.type = "button";
     regen.addEventListener("click", function () {
-      homeAutoDraftGrid = wkGenerateWeek("all", "balanced").grid;
+      homeAutoDraftGrid = wkGenerateWeek(AUTODRAFT_SCOPE, "balanced").grid;
       renderHome();
     });
     var not = el("button", "autodraft-dismiss", "Not now");

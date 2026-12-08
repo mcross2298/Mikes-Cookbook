@@ -617,6 +617,28 @@ const ok = (n, c) => { console.log((c ? 'PASS ' : 'FAIL ') + n); if (!c) fails++
     console.log('SKIP gap #03 pantry-disclosure test — no fragmenting pair found in the current corpus');
   }
 
+  // ── One-tap draft is dinners only (owner decision 2026-12-08) ──────────
+  // Home's "Use this week" used the planner's "all" scope: 21 meals and a
+  // ~160-row grocery list on a fresh phone. Fresh, isolated context so no
+  // earlier scenario's plan suppresses the draft card.
+  {
+    const dctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    const dp = await dctx.newPage();
+    await dp.goto(B + '/index.html', { waitUntil: 'networkidle' });
+    const use = dp.getByRole('button', { name: 'Use this week' });
+    if (!(await use.count())) {
+      ok('one-tap draft: the "Use this week" card shows on a fresh phone', false);
+    } else {
+      await use.click();
+      await dp.waitForTimeout(400);
+      const meals = await dp.evaluate(() => (JSON.parse(localStorage.getItem('mc-cookbook:mealplan') || '{}').meals || []));
+      ok('one-tap draft: fills 7 meals, not 21 (got ' + meals.length + ')', meals.length === 7);
+      ok('one-tap draft: every drafted meal is a dinner', meals.length > 0 && meals.every(m => m.slot === 'Dinner'));
+      ok('one-tap draft: one dinner per day', new Set(meals.map(m => m.day)).size === meals.length);
+    }
+    await dctx.close();
+  }
+
   // ── Live QA 2026-W49: the 📏 amount editor fits a phone ─────────────────
   // Both inputs are flex items, and a flex item's automatic minimum width is
   // an <input>'s intrinsic width (~242px at 14px), so `flex: 0 0 34%` / `1`
