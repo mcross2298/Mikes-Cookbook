@@ -148,6 +148,16 @@
 
   // Manual backup — available whether signed in or not (window.MCExport is
   // a separate module; no-op here if it isn't loaded for some reason).
+  // Since G6 (2026-12-08) this sheet is the app's one backup home — Home's
+  // full Backup & Restore card is gone — so it says when the last one was.
+  function lastBackupLine() {
+    var iso = null;
+    try { iso = localStorage.getItem('mc-cookbook:lastBackupAt'); } catch (e) {}
+    var t = iso ? Date.parse(iso) : NaN;
+    if (isNaN(t)) return 'No backup yet.';
+    var d = Math.floor((Date.now() - t) / 86400000);
+    return 'Last backup: ' + (d <= 0 ? 'today' : d === 1 ? 'yesterday' : d + ' days ago') + '.';
+  }
   function appendBackupSection(body) {
     if (!window.MCExport) return;
     var wrap = document.createElement('div');
@@ -155,12 +165,17 @@
     wrap.innerHTML =
       '<div class="acct-hr"></div>' +
       '<div class="acct-sub">Back up your data as a file, or restore from one — works whether you’re signed in or not.</div>' +
+      '<div class="acct-sub" id="acctBackupLast">' + lastBackupLine() + '</div>' +
       '<button class="acct-btn acct-secondary" id="acctExport">Export data</button>' +
       '<button class="acct-btn acct-secondary" id="acctImport">Import data</button>' +
       '<input type="file" id="acctImportFile" accept="application/json" style="display:none">' +
       '<div class="acct-err" id="acctBackupMsg"></div>';
     body.appendChild(wrap);
-    wrap.querySelector('#acctExport').addEventListener('click', function () { MCExport.exportJSON(); });
+    wrap.querySelector('#acctExport').addEventListener('click', function () {
+      MCExport.exportJSON();                    // stamps mc-cookbook:lastBackupAt
+      var last = wrap.querySelector('#acctBackupLast');
+      if (last) last.textContent = lastBackupLine();
+    });
     var fileInput = wrap.querySelector('#acctImportFile');
     wrap.querySelector('#acctImport').addEventListener('click', function () { fileInput.click(); });
     fileInput.addEventListener('change', function () {
@@ -248,5 +263,6 @@
     .then(function (u) { currentUserObj = u; updateButtons(); })
     .catch(function () {});
 
-  window.MCAccount = { mount: mount };
+  // `open` lets Home's stale-backup nudge send the cook straight here (G6).
+  window.MCAccount = { mount: mount, open: openSheet };
 })();
