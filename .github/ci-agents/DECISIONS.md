@@ -22,6 +22,13 @@ rolling draft PR (`claude/ci-decision-log`).
 - YYYY-MM-DD — #<issue> <title> — APPROVED | REJECTED | DEFERRED — <owner's reason>
 -->
 
+- 2026-12-08 — #171 CI idea: Home is usable sooner on a cook's first visit over a weak signal — DEFERRED — owner audit interview: keep the no-build-pipeline rule for now; it helps only first visits and the first open after an update. No review date set.
+- 2026-12-08 — (audit, no issue) Two-person sharing with Bri — DEFERRED — "Solo for now": build for one cook; revisit sharing once the app is in weekly use.
+- 2026-12-08 — (audit, no issue) A weekly Sunday cue to plan meals — REJECTED — "No cue": neither the Sunday brief nor an in-app card.
+- 2026-12-08 — (audit, no issue) Home's one-tap draft fills dinners only — APPROVED — the 21-meal draft produced a grocery list too long to shop.
+- 2026-12-08 — (audit, no issue) Grocery amounts read "as you'd buy" — APPROVED — counts stay counts, weights round up; no "0" or decimal amounts.
+- 2026-12-08 — (audit, no issue) Split CLAUDE.md into an index plus reference docs — APPROVED — same split both sibling apps made on Dec 1–2.
+- 2026-12-08 — (audit, no issue) main-guard alert workflow — APPROVED — ported from Cross-Household-.
 - 2026-12-04 — #175 CI idea: every overlay's way out is a full-size tap, and the touch gate opens overlays — APPROVED (shipped) — no reason given
 - 2026-12-04 — #174 CI idea: a recipe shared from another app imports in one tap — APPROVED (shipped) — no reason given
 - 2026-12-04 — #172 CI idea: Cooking Mode is one tap from opening a recipe — APPROVED (shipped) — no reason given

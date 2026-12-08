@@ -250,7 +250,12 @@ Two tiers, in order of how soon they're buildable:
 - No app code changes required to ship this slice.
 - Mike can adjust or cancel the cadence without touching code (trigger update/delete).
 
-**Status:** ✅ **Shipped** — a weekly Claude Code Remote trigger ("Cookbook Sunday planning
+**Status (2026-12-08): ⏸ Off.** The scheduled task (named "Cookbook Sunday planning check-in", not
+"nudge") was turned off on 2026-11-02, and the owner's Sunday week-ahead brief is told to skip the
+Cookbook while it is still in development. Owner decision 2026-12-08: no weekly cue for now. The
+original shipped note follows for the record.
+
+**Was:** ✅ **Shipped** — a weekly Claude Code Remote trigger ("Cookbook Sunday planning
 nudge") fires `0 23 * * 0` (cron, UTC — 18:00 **EST**) and sends a push notification varying its
 wording each week, per the acceptance criteria above. Note: the cron clock is a fixed UTC offset,
 so it holds 18:00 EST (UTC−5) exactly but drifts to 19:00 during EDT (UTC−4, roughly
