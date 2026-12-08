@@ -40,6 +40,12 @@
   --macro-carb:        #7D8C77;   /* = --sage: carbs reuse the app's existing muted-green token */
   --macro-carb-rgb:    125,140,119;
 
+  /* Training signal from the workout app (the Today card's "Trained today"
+     chip). A token, not a literal, so the light theme can deepen it: the
+     dark theme's pale violet text measured 1.12:1 on the light card. */
+  --training-rgb:      167,139,250;
+  --training-fg:       #c4b5fd;
+
   /* Text */
   --on-dark:       #ECEAE6;   /* primary text on dark bg                   */
   --on-dark-dim:   #9CA0A2;   /* muted text on dark bg                     */
@@ -91,6 +97,8 @@
     --on-dark:       #2A2C2E;   /* = --ink: "on-dark" now means "on the (light) shell bg" */
     --on-dark-dim:   #6B6F72;   /* = --ink-dim */
     --line-dark:     rgba(0,0,0,0.10);
+    --training-rgb:  109,40,217;   /* deeper violet: chip text stays >= 4.5:1 on paper */
+    --training-fg:   #4C1D95;
   }
 }
 
@@ -1106,8 +1114,8 @@ body {
    meal entry. */
 .today-workout-badge {
   display: inline-block; margin: -2px 0 10px; padding: 4px 10px; border-radius: 999px;
-  background: rgba(167,139,250,0.14); border: 1px solid rgba(167,139,250,0.3);
-  color: #c4b5fd; font-size: 12px; font-weight: 800;
+  background: rgba(var(--training-rgb),0.14); border: 1px solid rgba(var(--training-rgb),0.3);
+  color: var(--training-fg); font-size: 12px; font-weight: 800;
 }
 .today-meals { display: flex; flex-direction: column; gap: 8px; margin-bottom: 4px; }
 .today-meal {

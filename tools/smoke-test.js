@@ -699,6 +699,45 @@ const ok = (n, c) => { console.log((c ? 'PASS ' : 'FAIL ') + n); if (!c) fails++
     await gctx.close();
   }
 
+  // ── "Trained today" chip is readable in both themes ─────────────────────
+  // Its pale violet text was a literal, so the light theme couldn't reach it.
+  // Measured, not computed from CSS: the card behind it is a gradient over a
+  // token, so hide the text, screenshot the chip, average the real pixels in
+  // a canvas, then take the WCAG contrast against the text colour. 4.5:1 is
+  // AA for text this size (12px bold is not "large text").
+  for (const scheme of ['dark', 'light']) {
+    const tctx = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: scheme });
+    const tp = await tctx.newPage();
+    await tp.goto(B + '/index.html', { waitUntil: 'networkidle' });
+    await tp.evaluate(() => {
+      const d = new Date(), k = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+      localStorage.setItem('mc-cookbook:tourSeen', '1');
+      localStorage.setItem('mc_activity', JSON.stringify({ days: { [k]: true } }));
+    });
+    await tp.reload({ waitUntil: 'networkidle' });
+    const badge = tp.locator('.today-workout-badge');
+    if (!(await badge.count())) { ok('trained-today chip (' + scheme + '): shows on a training day', false); await tctx.close(); continue; }
+    const fg = await badge.evaluate(e => getComputedStyle(e).color);
+    await badge.evaluate(e => { e.style.color = 'transparent'; });
+    const shot = (await badge.screenshot()).toString('base64');
+    const ratio = await tp.evaluate(async ({ shot, fg }) => {
+      const img = new Image(); img.src = 'data:image/png;base64,' + shot; await img.decode();
+      const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+      const g = c.getContext('2d'); g.drawImage(img, 0, 0);
+      // Inner pixels only: the 1px border and rounded corners aren't behind the text.
+      const px = g.getImageData(4, 4, c.width - 8, c.height - 8).data;
+      let r = 0, gr = 0, b = 0, n = 0;
+      for (let i = 0; i < px.length; i += 4) { r += px[i]; gr += px[i + 1]; b += px[i + 2]; n++; }
+      const lum = (R, G, B) => [R, G, B].map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); })
+        .reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+      const m = fg.match(/\d+(\.\d+)?/g).map(Number);
+      const L1 = lum(m[0], m[1], m[2]), L2 = lum(r / n, gr / n, b / n);
+      return (Math.max(L1, L2) + 0.05) / (Math.min(L1, L2) + 0.05);
+    }, { shot, fg });
+    ok('trained-today chip (' + scheme + '): text contrast >= 4.5:1, measured ' + ratio.toFixed(2) + ':1', ratio >= 4.5);
+    await tctx.close();
+  }
+
   // ── Live QA 2026-W49: the 📏 amount editor fits a phone ─────────────────
   // Both inputs are flex items, and a flex item's automatic minimum width is
   // an <input>'s intrinsic width (~242px at 14px), so `flex: 0 0 34%` / `1`
