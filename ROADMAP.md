@@ -332,6 +332,24 @@ Generator, batch-prep suggestion, cook log, macro tracker (goals/food search/bar
 "My Recipes", PWA install + offline service worker + CI regen, favorites store, collections,
 design-token system.
 
+## Pillar G — Training-fuel companion (owner decision 2026-12-08)
+
+**Why:** the workout app is in weekly use (synced 2 days before the audit); the Cookbook isn't (0 synced
+Cookbook accounts active in 30 days; signed-out use is invisible). The bridge already reads the training
+log on the same device without sign-in, since both apps share the `mcross2298.github.io` origin. So the
+Cookbook's job is to answer one question for someone who trains: **"what do I eat tonight?"**
+
+**Scope (Cookbook side only — the workout app's "Refuel" link is a later item in that repo):**
+
+| # | Item | Files | Status |
+|---|---|---|---|
+| G1 | **Refuel pick** — on a day the training log shows a session and no dinner is planned, Home's one suggestion slot shows one dinner sized to the protein still left today, with the reason, and one tap adds it to tonight. Outranks Today/auto-draft/recap only in that case (C-09). | `cookbook-home.js`, `cookbook.css`, `tools/smoke-test.js`, Quick Tour | ✅ |
+| G2 | **Your kitchen** — an on-device panel: cooks in the last 30 days, all time, distinct recipes, weeks planned, most-cooked. Derived from `:cooked` and `:mealplan:history`; nothing new stored, nothing sent. | `cookbook-home.js`, `cookbook.css`, `tools/smoke-test.js`, Quick Tour | ✅ |
+| G3 | **Recipe standard: a macro panel adds up** — already enforced (`ATWATER_KNOWN`); #183 asks the owner to verify the 8 named recipes against their sources. | `recipes-data.js` (owner-confirmed only) | ⏳ owner |
+| G4 | Workout app links to the Refuel pick after a session | 4-Weeks-to-Open- | later |
+
+**Not in scope:** heritage content (added as the owner hands recipes off), sharing (solo), any reminder (no cue).
+
 ## Pillar D — Cookbook ↔ Workout data bridge (governed by the joint roadmap)
 
 **Status:** 🔄 In progress — **B0 (foundation & data contract)**, **B1 (cookbook→workout:
