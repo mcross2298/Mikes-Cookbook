@@ -86,11 +86,19 @@
       var d = Math.abs(frac - FRACTIONS[i][0]);
       if (d < bestDiff) { best = FRACTIONS[i][1]; bestDiff = d; }
     }
+    // A real, nonzero amount never reads "0" (the same trap cookbook.js's
+    // prettyNumber() closed for scaled amounts) and never reads as a
+    // two-decimal figure nobody can shop for ("2.15"): both round UP to the
+    // next quarter, this file's standing rule — a little extra is always
+    // safe, too little is not.
+    if (v > 0 && whole === 0 && frac < 0.06) return "1/4";
     if (frac < 0.06) return String(whole);
     if (frac > 0.94) return String(whole + 1);
     if (best) return (whole > 0 ? whole + " " : "") + best;
-    return String(Math.round(v * 100) / 100);
+    return prettyQty(ceilTo(v, 4));
   }
+  // Round up to the next 1/n (n=4 → quarters, n=2 → halves).
+  function ceilTo(v, n) { return Math.ceil(v * n - 1e-9) / n; }
 
   // Unit normalization for the smart merge — CI initiative 2 ("The Ingredient
   // Truth Layer"). This used to be a small local table covering only
@@ -111,14 +119,43 @@
   }
   // Render a convertible bucket's summed base amount in the nicest unit: the
   // largest unit whose value clears its threshold and reads as a clean amount.
+  //
+  // "As you'd buy" (owner decision, 2026-12-08): the list is read in a store,
+  // so a figure must be one a person can pick off a shelf. Measured before
+  // this rule, across every recipe's own list at 2 servings: 132 of 1,738
+  // rows rendered a two-decimal amount ("2.82 oz Celery") and 2 rendered
+  // "0 oz"; a merged week showed "17 2/3 oz" of ground beef and "17 tbsp" of
+  // oil. Three rules, all rounding UP:
+  //   1. An authored-clean amount still shows exactly as before ("2 tbsp",
+  //      "1/4 cup", "1 1/2 lb") — nothing that already read well changes.
+  //   2. A pound or more / a cup or more that isn't clean rounds up to the
+  //      next quarter of the big unit ("1 1/4 lb", "1 1/4 cups") instead of
+  //      dropping to an odd count of the small one.
+  //   3. Anything else rounds up to a buyable step: quarter-ounce, whole
+  //      grams under an ounce (a few grams of basil is not "1 oz"), half-
+  //      tablespoons, quarter-teaspoons, and "pinch" below 1/8 tsp.
+  // `need` (the pantry comparison) never reads this string — it carries the
+  // exact base amount — so rounding the display cannot skew a comparison.
+  function fmtRung(v, rung) { return prettyQty(v) + " " + (v > 1 + 1e-9 ? rung.p : rung.u); }
   function prettyMeasure(base, cls) {
     var ladder = UNIT_DISPLAY[cls];
+    if (!(base > 0)) return "0 " + ladder[ladder.length - 1].u;
+    var top = base / ladder[0].f;
+    if (top >= 1 - 1e-9) {
+      return fmtRung(isCleanAmount(top) ? top : ceilTo(top, 4), ladder[0]);
+    }
     for (var i = 0; i < ladder.length; i++) {
       var v = base / ladder[i].f;
-      if (i === ladder.length - 1 || (v >= ladder[i].min - 1e-9 && isCleanAmount(v))) {
-        return prettyQty(v) + " " + (v > 1 + 1e-9 ? ladder[i].p : ladder[i].u);
-      }
+      if (v >= ladder[i].min - 1e-9 && v >= 0.25 - 1e-9 && isCleanAmount(v)) return fmtRung(v, ladder[i]);
     }
+    if (cls === "wt") {
+      if (base >= 1) return fmtRung(ceilTo(base, 4), ladder[ladder.length - 1]);
+      return Math.max(1, Math.ceil(base / MCUnits.OZ_PER_GRAM - 1e-9)) + " g";
+    }
+    if (base >= 3) return fmtRung(ceilTo(base / 3, 2), ladder[1]);   // tbsp
+    if (base >= 0.25 - 1e-9) return fmtRung(ceilTo(base, 4), ladder[2]);  // tsp
+    if (base >= 0.0625) return "1/8 tsp";
+    return "pinch";
   }
 
   // Singularize an item name for merge-key purposes only (display keeps the
@@ -232,13 +269,26 @@
         var bk = it.buckets[bkey];
         if (!bk) {
           bk = it.buckets[bkey] = res.kind === "conv"
-            ? { kind: "conv", cls: res.cls, base: 0, hasNum: false }
+            ? { kind: "conv", cls: res.cls, base: 0, hasNum: false,
+                // "As you'd buy": while every number in this bucket came in
+                // as a COUNT bridged to weight by the density table, the list
+                // shows the count ("2 carrots"), not the estimate. One
+                // authored weight, or two different count words, and the row
+                // falls back to the weight.
+                countOnly: true, countSum: 0, countUnit: null, countUnitRaw: "" }
             : { kind: "raw", unit: res.kind === "count" ? "" : res.unit, sum: 0, hasNum: false };
           it.bucketOrder.push(bkey);
         }
         if (num != null && res.kind === "conv") {
           bk.base += res.base;
           bk.hasNum = true;
+          if (res.viaDensity && bk.countOnly) {
+            var cu = MCUnits.normalizeUnit(unit) || "";
+            if (bk.countUnit === null || bk.countUnit === cu) {
+              if (bk.countUnit === null) bk.countUnitRaw = unit;
+              bk.countUnit = cu; bk.countSum += num;
+            } else bk.countOnly = false;
+          } else bk.countOnly = false;
           // A density-derived amount is a judgment call (mc-units.js's DENSITY
           // table), not an authored fact — record how it was arrived at so the
           // UI can show its work rather than present an estimate as if it were
@@ -278,7 +328,10 @@
           it.bucketOrder.forEach(function (bkey) {
             var bk = it.buckets[bkey];
             if (bk.kind === "conv") {
-              if (bk.hasNum && bk.base > 0) parts.push(prettyMeasure(bk.base, bk.cls));
+              if (bk.hasNum && bk.base > 0 && bk.countOnly && bk.countSum > 0) {
+                var cw = bk.countUnit === "each" ? "" : bk.countUnitRaw;
+                parts.push(Math.ceil(bk.countSum - 1e-9) + (cw ? " " + cw : ""));
+              } else if (bk.hasNum && bk.base > 0) parts.push(prettyMeasure(bk.base, bk.cls));
             } else if (bk.hasNum && bk.sum > 0) {
               var shown = isDiscreteUnit(bk.unit) ? Math.ceil(bk.sum - 1e-9) : prettyQty(bk.sum);
               parts.push(shown + (bk.unit ? " " + bk.unit : ""));

@@ -179,5 +179,54 @@ function findRow(item) {
   G.configure({ loadPantry: function () { return new Set(); }, loadPantryQty: function () { return {}; } });
 }
 
+/* ── 6. "As you'd buy" (owner decision 2026-12-08) ───────────────────────
+   Measured on main before the fix, every recipe's own list at 2 servings:
+   132 of 1,738 rows showed a two-decimal amount ("2.15 oz Carrot") and 2
+   showed "0 oz"; a merged week showed "17 2/3 oz" of beef and "17 tbsp" of
+   oil. Each assertion below fails on that main. */
+{
+  const M = G.prettyMeasure;
+  eq('6a. an authored-clean amount is unchanged', M(6, 'vol'), '2 tbsp');
+  eq('6b. 1/4 cup still reads as a quarter cup', M(12, 'vol'), '1/4 cup');
+  eq('6c. 17 tbsp rounds up to the next quarter cup, not "17 tbsp"', M(51, 'vol'), '1 1/4 cups');
+  eq('6d. 17 2/3 oz rounds up to 1 1/4 lb', M(17 + 2 / 3, 'wt'), '1 1/4 lb');
+  eq('6e. 2.82 oz rounds up to a quarter ounce, never two decimals', M(2.82, 'wt'), '3 oz');
+  eq('6f. a few grams of basil reads in grams, never "0 oz"', M(3 / 28.349523125, 'wt'), '3 g');
+  eq('6g. 0.88 tsp rounds up to 1 tsp', M(0.88, 'vol'), '1 tsp');
+  eq('6h. a trace reads as a pinch, never "0 tsp"', M(0.02, 'vol'), 'pinch');
+  eq('6i. prettyQty never returns "0" for a real amount', G.prettyQty(0.02), '1/4');
+  eq('6j. prettyQty never returns two decimals', G.prettyQty(2.15), '2 1/4');
+
+  // A counted item the density table bridged to weight stays a count.
+  const R2 = {
+    c1: { recipe_id: 'c1', ingredients_by_serving: { serving_2: [{ item: 'Carrot', quantity: '1', unit: '', category: 'Produce' }] } },
+    c2: { recipe_id: 'c2', ingredients_by_serving: { serving_2: [{ item: 'Carrots', quantity: '1', unit: '', category: 'Produce' }] } }
+  };
+  G.configure({ recipeById: id => R2[id] || null, planMeals: () => [{ uid: 'a', id: 'c1', serving: 2 }, { uid: 'b', id: 'c2', serving: 2 }] });
+  const crow = G.buildGrocery().reduce((a, g) => a.concat(g.rows), [])[0];
+  eq('6k. two counted carrots read "2", not an ounce estimate', crow && crow.qty, '2');
+  ok('6l. the weight estimate is still one tap away (derived note)', crow && crow.derived && crow.derived.length === 1);
+  ok('6m. need still carries the exact weight for the pantry comparison', crow && crow.need && crow.need.unit === 'oz' && crow.need.qty > 0);
+
+  // Corpus sweep: every recipe's own list, as the measurement above did.
+  const sb = { window: null }; sb.window = sb; vm.createContext(sb);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'recipes-data.js'), 'utf8') + ';window.RECIPES=RECIPES;', sb);
+  let rows = 0, zero = 0, twoDec = 0; const bad = [];
+  sb.RECIPES.forEach(function (r) {
+    const tier = r.ingredients_by_serving && (r.ingredients_by_serving.serving_2 ? 2 : Number(Object.keys(r.ingredients_by_serving)[0].split('_')[1]));
+    G.configure({ recipeById: () => r, planMeals: () => [{ uid: 'x', id: r.recipe_id, serving: tier }] });
+    G.buildGrocery().forEach(function (g) { g.rows.forEach(function (row) {
+      rows++;
+      if (/(^|· )0 [a-z]/.test(row.qty)) { zero++; bad.push(r.recipe_id + ': ' + row.qty + ' ' + row.item); }
+      if (/\d\.\d/.test(row.qty)) { twoDec++; bad.push(r.recipe_id + ': ' + row.qty + ' ' + row.item); }
+    }); });
+  });
+  ok('6n. corpus sweep covered real rows (' + rows + ')', rows > 1000);
+  eq('6o. no grocery row in the corpus reads "0 <unit>"', zero, 0);
+  eq('6p. no grocery row in the corpus reads a decimal amount', twoDec, 0);
+  if (bad.length) console.error(bad.slice(0, 10).join('\n'));
+  G.configure({ recipeById: function (id) { return RECIPES[id] || null; }, planMeals: function () { return PLAN; } });
+}
+
 console.log(`test-mc-grocery: ${pass} passed, ${fail} failed`);
 if (fail > 0) process.exit(1);
