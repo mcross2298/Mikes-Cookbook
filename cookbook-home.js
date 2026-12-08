@@ -1714,11 +1714,13 @@
     var mealCount = grid.length;
     var recipeCount = Array.from(new Set(grid.map(function (g) { return g.id; }))).length;
 
-    var card = el("div", "autodraft-card");
+    // Rendered AS the This Week card on Home (G6), so it wears that card's
+    // look; .autodraft-card keeps its button styles.
+    var card = el("div", "home-hero-card planner-hero autodraft-card");
     card.innerHTML =
-      '<p class="autodraft-eyebrow">✨ Drafted for you</p>' +
-      '<h3 class="autodraft-title">This week, ready to review</h3>' +
-      '<p class="autodraft-text">' +
+      '<p class="home-hero-eyebrow">This Week</p>' +
+      '<h2 class="home-hero-title">✨ Your week, drafted</h2>' +
+      '<p class="home-hero-text">' +
         esc(mealCount + (mealCount === 1 ? " dinner" : " dinners") + " across " +
             recipeCount + (recipeCount === 1 ? " recipe" : " recipes") +
             " — a Balanced Smart Week, picked to avoid repeats.") +
@@ -1750,11 +1752,20 @@
     actions.appendChild(regen);
     actions.appendChild(not);
     card.appendChild(actions);
+    // The draft took the This Week card's place (G6), so it carries that
+    // card's way into the planner too: build the week by hand instead.
+    var own = el("a", "autodraft-own", "Plan it myself →");
+    own.href = "#planner";
+    own.addEventListener("click", function (e) { e.preventDefault(); setTab("planner"); });
+    card.appendChild(own);
     return card;
   }
 
   // Dismissible inline nudge: only when a backup is stale AND there's data worth
   // protecting. Dismiss hides it for the session; an export clears it for good.
+  function accountSheetAvailable() {
+    return !!(window.MCAccount && typeof MCAccount.open === "function");
+  }
   function backupBanner() {
     var b = el("div", "backup-banner");
     b.innerHTML =
@@ -1764,6 +1775,9 @@
     var cta = el("button", "backup-banner-cta", "Back up →");
     cta.type = "button";
     cta.addEventListener("click", function () {
+      // Backup lives in the 👤 account sheet now (G6); the in-page card is
+      // only there when that sheet can't open.
+      if (accountSheetAvailable()) { MCAccount.open(); return; }
       var sec = $("#home-backup");
       if (sec) sec.scrollIntoView({ behavior: "smooth", block: "center" });
     });
@@ -2001,18 +2015,20 @@
     return box;
   }
 
-  /* ── Refuel pick (Pillar G1, owner decision 2026-12-08) ───────────────
-     The Cookbook's core job is a training-fuel companion: on a day the
-     workout log shows a session and no dinner is planned yet, answer "what
-     do I eat tonight?" with ONE dinner sized to the protein still left
-     today, and say why. It lives inside the Today card — the card that
-     already shows on a training day — so Home still has one suggestion
-     card (C-09) and today's other meals keep their Log buttons.
+  /* ── Tonight pick (Pillar G1 + G5, owner decisions 2026-12-08) ────────
+     The Cookbook's core job is a training-fuel companion, and its daily
+     question is "what do I eat tonight?". Whenever no dinner is planned for
+     today, the Today card answers it with ONE dinner sized to the protein
+     still left today, and says why. On a day the workout log shows a
+     session it reads "Refuel tonight"; otherwise "Tonight". It lives inside
+     the Today card so today's other meals keep their Log buttons.
      No new storage: "Show another" walks the nearest matches in memory. */
   var REFUEL_SHORTLIST = 5;
   var refuelOffset = 0;
+  function trainedToday() {
+    return !!(window.MCBridge && MCBridge.todaysWorkout().trainedToday);
+  }
   function refuelEligible() {
-    if (!window.MCBridge || !MCBridge.todaysWorkout().trainedToday) return false;
     var code = todayDayCode();
     return !planMeals().some(function (m) { return m.day === code && m.slot === "Dinner"; });
   }
@@ -2062,7 +2078,7 @@
 
     var box = el("div", "refuel");
     box.setAttribute("data-recipe", r.recipe_id);
-    box.appendChild(el("p", "refuel-eyebrow", "Refuel tonight"));
+    box.appendChild(el("p", "refuel-eyebrow", trainedToday() ? "Refuel tonight" : "Tonight"));
     var title = el("a", "refuel-title", esc((r.icon ? r.icon + " " : "") + r.title));
     title.href = "recipe.html?id=" + encodeURIComponent(r.recipe_id);
     box.appendChild(title);
@@ -2089,14 +2105,15 @@
     var code = todayDayCode();
     var todays = planMeals().filter(function (m) { return m.day === code; });
     var workoutBadge = todayWorkoutBadge();
-    if (!todays.length && !workoutBadge) return null;
+    // G5: renders every day. The pick answers tonight when nothing's planned.
+    var refuel = refuelEligible() ? renderRefuelBlock() : null;
+    if (!todays.length && !workoutBadge && !refuel) return null;
 
     var card = el("div", "home-hero-card today-card");
     card.appendChild(el("p", "home-hero-eyebrow", "Today · " + DAY_LONG[code]));
     if (workoutBadge) card.appendChild(el("div", "today-workout-badge", esc(workoutBadge)));
-    var refuel = refuelEligible() ? renderRefuelBlock() : null;
     if (refuel) card.appendChild(refuel);
-    if (!todays.length) return card; // workout signal (and refuel pick) only — no meals planned today
+    if (!todays.length) return card; // pick (and any workout signal) only — no meals planned today
 
     var list = el("div", "today-meals");
     todays.forEach(function (m) {
@@ -2253,9 +2270,9 @@
     s.innerHTML = "";
 
     var bar = topBar("Mike's", "Cookbook",
-      "Heirloom hand-me-downs & performance plates.");
+      "Fuel for the work you put in.");
     bar.appendChild(el("p", "home-premise",
-      "Whole-food, low-carb cooking — built around a two-meals-a-day rhythm."));
+      "High-protein dinners sized to your training — and the family recipes worth keeping."));
     // Hidden owner unlock lives on the "Mike's" eyebrow (5 quick taps).
     var eyebrow = $(".shell-eyebrow", bar);
     if (eyebrow) wireOwnerUnlock(eyebrow);
@@ -2316,33 +2333,46 @@
     else if (!backupBannerDismissed && backupIsStale() && hasCookData()) nudge = backupBanner();
     if (nudge) s.appendChild(nudge);
 
-    // Hero — the weekly meal planner entry (replaces the old "Now Cooking"
-    // collection spotlight). Reflects the live plan and opens the planner spoke.
+    /* ── Today leads (Pillar G5, owner decision 2026-12-08) ───────────────
+       The daily answer comes first: today's meals with Cook/Log, and when no
+       dinner is planned, one pick for tonight. It renders every day, so it no
+       longer competes in the suggestion slot below — it IS the top of Home. */
+    var today = renderTodayCard();
+    if (today) s.appendChild(today);
+
+    // This Week — the planner entry. With an empty plan and the one-tap draft
+    // on offer, the draft IS this card (G6): planning used to show twice on a
+    // first open ("Plan your week" + "Drafted for you"), two calls to action
+    // for one decision.
     var mealCount   = planMeals().length;
     var recipeCount = planRecipeIds().length;
     var planned     = mealCount > 0;
 
     var hero = el("div", "home-hero");
-    var hc = el("div", "home-hero-card planner-hero");
-    hc.innerHTML =
-      '<p class="home-hero-eyebrow">This Week</p>' +
-      '<h2 class="home-hero-title">' +
-        (planned ? mealCount + (mealCount === 1 ? " meal planned" : " meals planned")
-                 : "Plan your week") + "</h2>" +
-      '<p class="home-hero-text">' +
-        (planned
-          ? esc(recipeCount + (recipeCount === 1 ? " recipe" : " recipes") +
-                " · tap to see your combined grocery list and cook the week.")
-          : emptyHeroCopy()) +
-      "</p>";
-    var cta = el("a", "home-cta", planned ? "Open planner →" : "Start planning →");
-    cta.href = "#planner";
-    cta.addEventListener("click", function (e) { e.preventDefault(); setTab("planner"); });
-    hc.appendChild(cta);
+    var hc;
+    if (!planned && homeAutoDraftEligible()) {
+      hc = renderAutoDraftCard();
+    } else {
+      hc = el("div", "home-hero-card planner-hero");
+      hc.innerHTML =
+        '<p class="home-hero-eyebrow">This Week</p>' +
+        '<h2 class="home-hero-title">' +
+          (planned ? mealCount + (mealCount === 1 ? " meal planned" : " meals planned")
+                   : "Plan your week") + "</h2>" +
+        '<p class="home-hero-text">' +
+          (planned
+            ? esc(recipeCount + (recipeCount === 1 ? " recipe" : " recipes") +
+                  " · tap to see your combined grocery list and cook the week.")
+            : emptyHeroCopy()) +
+        "</p>";
+      var cta = el("a", "home-cta", planned ? "Open planner →" : "Start planning →");
+      cta.href = "#planner";
+      cta.addEventListener("click", function (e) { e.preventDefault(); setTab("planner"); });
+      hc.appendChild(cta);
+    }
 
     // Consistency streak — derived only (cook log + tracker entries), no new
-    // storage. Shown on the hero itself, not a separate card, so it reads as
-    // part of "this is how you're doing" rather than competing for attention.
+    // storage. Shown on the This Week card, not a separate card.
     var streak = activeStreakDays();
     if (streak > 0) {
       hc.appendChild(el("div", "home-streak", "🔥 " + streak + "-day streak"));
@@ -2352,16 +2382,9 @@
     s.appendChild(hero);
 
     /* ── At most ONE suggestion card (audit C-09) ─────────────────────────
-       Ranked by how immediate the cook's need is, most urgent first:
-         Today      what to do RIGHT NOW — beats everything when it applies
-         Auto-draft no plan at all yet; the app's best one-tap moment
-         Recap      a look back, valuable but never urgent
-       Previously all three could stack under the hero. Today and auto-draft
-       were already mutually exclusive by construction (one needs a plan, the
-       other needs an empty one) — the recap was the one that piled on. */
-    var suggestion = renderTodayCard();
-    if (!suggestion && !planned && homeAutoDraftEligible()) suggestion = renderAutoDraftCard();
-    if (!suggestion) suggestion = renderWeeklyRecapCard();
+       Today now leads (G5) and the draft lives in This Week (G6), so the one
+       remaining suggestion is the Sun/Mon recap — a look back, never urgent. */
+    var suggestion = renderWeeklyRecapCard();
     if (suggestion) s.appendChild(suggestion);
 
     var forYou = renderForYouCarousel();
@@ -2420,7 +2443,11 @@
     }));
     s.appendChild(browse);
 
-    s.appendChild(renderBackupSection());
+    // Backup & Restore lives in the 👤 account sheet (G6): it already exports
+    // and imports, and the full card here was ~380px of Home on every visit for
+    // a rare task. Kept here only when that sheet can't open (no Supabase
+    // config → MCAccount is a no-op stub), so backup is never unreachable.
+    if (!accountSheetAvailable()) s.appendChild(renderBackupSection());
 
     // Ambient cloud-sync status (roadmap B4 — ported from 4-Weeks-to-Open-'s
     // mc-backup-status.js so both apps give the same "is my data actually

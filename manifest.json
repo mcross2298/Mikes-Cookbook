@@ -2,7 +2,7 @@
   "id": "./",
   "name": "Mike's Cookbook",
   "short_name": "Cookbook",
-  "description": "Heirloom hand-me-downs & performance plates — Primal, Carnivore, Heritage.",
+  "description": "High-protein dinners sized to your training, plus the family recipes worth keeping.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

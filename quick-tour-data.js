@@ -16,7 +16,7 @@
     {
       eyebrow:'Welcome',
       title:"Welcome to Mike's Cookbook",
-      tagline:"Heirloom hand-me-downs meet performance plates — whole-food, low-carb cooking on a two-meals-a-day rhythm, in an app built for the kitchen. This short tour gets you cooking with zero guesswork.",
+      tagline:"Fuel for the work you put in — high-protein dinners sized to your training, plus the family recipes worth keeping, in an app built for the kitchen. This short tour gets you cooking with zero guesswork.",
       scene:{glyph:'🍳',caption:'318 recipes · serving scaling · macros · smart grocery lists',glow:'rgba(200,122,83,0.18)'},
       narration:"Welcome in. Everything lives one or two taps from Home — browse recipes, scale a dish to any serving count, see the macros, plan your week, and even track what you eat. Swipe or tap Next and I'll walk you through it.",
       steps:[
@@ -31,14 +31,15 @@
       title:"The Home hub",
       tagline:"Home is the hub; every feature is a spoke. One bar at the bottom switches Cookbook ↔ Tracker — everything else opens from Home, and a “‹ Home” arrow always brings you back.",
       scene:{glyph:'🏠',caption:'This Week hero · Browse · Macro Tracker · Favorites',glow:'rgba(200,122,83,0.16)'},
-      narration:"Start at Home. Up top, the This Week card — your meal planner. Below, the modules: Browse, Mike's Favorites, your saved Favorites, Add Recipe, and this Quick Tour. Tap any module to drill in; the “‹ Home” arrow in the corner brings you straight back. The Macro Tracker isn't one of those modules — it's the second button in the bar along the bottom, so it's one tap away from wherever you are. You can't get lost.",
+      narration:"Start at Home. Up top, Today — what you're eating today and, if dinner isn't planned yet, one pick for tonight. Then the This Week card — your meal planner. Below, the modules: Browse, Mike's Favorites, your saved Favorites, Add Recipe, and this Quick Tour. Tap any module to drill in; the “‹ Home” arrow in the corner brings you straight back. The Macro Tracker isn't one of those modules — it's the second button in the bar along the bottom, so it's one tap away from wherever you are. You can't get lost.",
       steps:[
-        {tx:"<b>Top — This Week:</b> your weekly meal planner and combined grocery list."},
+        {tx:"<b>Top — Today:</b> today's meals with Cook and Log, and when no dinner is planned, one pick for tonight sized to the protein you still need."},
+        {tx:"<b>This Week:</b> your weekly meal planner and combined grocery list. With an empty week it offers a drafted week of dinners — <span class='tap'>Use this week</span>, or <span class='tap'>Plan it myself</span>."},
         {tx:"<b>Modules:</b> Browse · Mike's Favorites · Favorites · Add Recipe · Quick Tour."},
         {tx:"<b>📊 Tracker</b> lives in the bottom bar next to Cookbook — not in the module list — so it's reachable from any screen."},
         {tx:"Every spoke has a <span class='tap'>‹ Home</span> arrow — one tap back to the hub."},
         {tx:"<b>🏋️ Workout app:</b> the icon next to search opens 4 Weeks to Open — one sign-in works in both."},
-        {tx:"<b>Refuel tonight:</b> on a day your workout log shows a session and no dinner is planned, the Today card picks one dinner sized to the protein you still need — tap <span class='tap'>Add to tonight</span>, or <span class='tap'>Show another</span>."},
+        {tx:"<b>Tonight / Refuel tonight:</b> any day with no dinner planned, the Today card picks one dinner sized to the protein you still need — it says <i>Refuel tonight</i> when your workout log shows a session today. Tap <span class='tap'>Add to tonight</span>, or <span class='tap'>Show another</span>."},
         {tx:"<b>Your Kitchen:</b> your own numbers — meals cooked in the last 30 days, recipes made, and how many training days you also cooked. Counted on this device only; nothing is sent anywhere."}
       ],
       tip:"On the recipe and collection pages, a floating <b>🏠 Home</b> button does the same job. Every Sunday and Monday, a <b>Past 7 Days</b> card sums up your week — active days, meals cooked, tracker goal days, how many of your planned meals actually got cooked, and, signed in with the workout app linked, how many workouts you finished that week too — right on Home, dismissible per week. Trained today (or mid-streak), the <b>Today</b> card also picks up a real status badge — “🏋️ Trained today” or a streak count — pulled straight from your workout log, even on a day with no meals planned yet. Got two or more dishes planned for today with real prep/cook times? A <b>⏱ Time it together</b> button appears on the Today card — pick when you want everything ready, and it works backward from each dish's own timing to tell you exactly when to start each one so they land together, not staggered."
@@ -135,7 +136,7 @@
         {tx:"Tap <span class='tap'>Search foods &amp; recipes</span> — it looks through your own cookbook first, then Open Food Facts — or the <span class='tap'>▦ barcode</span> icon to scan a label."},
         {tx:"The scanner <b>auto-detects the barcode</b> and fills in the food's nutrition for you."},
         {tx:"Optional: tap the <span class='tap'>👤 account</span> icon on Home to sign in and sync your tracker, meal plan, favorites and pantry across devices."},
-        {tx:"Prefer not to sign in? The same 👤 sheet has <b>Export data</b> / <b>Import data</b> — a manual backup file you can save anywhere and restore from. Home's <b>Backup &amp; Restore</b> card does the same thing with the same file."}
+        {tx:"Prefer not to sign in? The same 👤 sheet has <b>Export data</b> / <b>Import data</b> — a manual backup file you can save anywhere and restore from — and shows when you last backed up. If it's been a while, Home shows a one-line reminder that opens that sheet."}
       ],
       tip:"No barcode match, or offline? It drops you into <b>manual entry</b> so you can log it anyway — with a link to add the product to Open Food Facts' database right from that screen, so the next scan (yours or anyone else's) finds it. Never sign in? Everything keeps working exactly as before, fully offline on this device — just export a backup file every so often for safekeeping.",
       cta:{ico:'📊',label:'Try it now',name:'Open the Macro Tracker',href:'index.html#tracker'}

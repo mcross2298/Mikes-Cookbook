@@ -209,11 +209,14 @@ decisions on record; they win over anything here.
 | `README.txt` | Short human-facing overview |
 
 **Rules that live in those rows — keep them even when you only read this file:**
-- **Home ranks, it doesn't stack (C-09):** at most one nudge banner and one
-  suggestion card. Add a new Home card to the ranking in `renderHome()`, not after it.
+- **Home ranks, it doesn't stack (C-09):** at most one nudge banner, then
+  **Today** (always first, G5), then **This Week** (which *is* the one-tap draft
+  when the week is empty, G6), then at most one suggestion card (today: the
+  Sun/Mon recap). Add a new Home card to the ranking in `renderHome()`, not after it.
+  Backup & Restore lives in the 👤 sheet; Home shows it only if that sheet can't open.
 - **The Cookbook's core job is a training-fuel companion** (owner decision
-  2026-12-08, `ROADMAP.md` Pillar G). The Refuel pick lives *inside* the Today
-  card, not as a new Home card, and "Your Kitchen" stores nothing new — keep both true.
+  2026-12-08, `ROADMAP.md` Pillar G). The Tonight/Refuel pick lives *inside* the
+  Today card, not as a new Home card, and "Your Kitchen" stores nothing new — keep both true.
 - **Week generation is one engine (C-04):** `wkGenerateWeek` over `WEEK_MODES`
   (`balanced`, `macro`, `time`). Time passes no `dayBias` on purpose — changing
   that is a product decision. Home's one-tap draft uses the `dinner` scope
@@ -443,6 +446,7 @@ node tools/test-quick-tour.js
 node tools/test-executive-summary.js
 node tools/test-fetch-recipe-source.js
 node tools/test-sw-strategy.js && node tools/test-mc-export.js
+node tools/test-main-guard.js
 node tools/check-write-paths.js && node tools/test-manifest.js
 python3 tools/build-sw.py --check && node tools/build-data.js --check
 ```

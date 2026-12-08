@@ -1208,6 +1208,12 @@ body {
   background: linear-gradient(135deg, rgba(var(--accent-rgb),0.14), rgba(0,0,0,0.20)), var(--bg-elev);
   border: 1px solid rgba(var(--accent-rgb),0.24);
 }
+/* G6: on Home the draft IS the This Week card, so it takes that card's box. */
+.home-hero > .autodraft-card {
+  margin: 0; padding: 22px 20px; border-radius: 18px;
+  background: linear-gradient(135deg, rgba(var(--accent-rgb),0.18), rgba(0,0,0,0.25)), var(--bg-elev);
+  border-color: rgba(var(--accent-rgb),0.28);
+}
 .autodraft-eyebrow { font-size: 11px; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent); margin: 0 0 6px; }
 .autodraft-title { font-family: var(--serif); font-size: 17px; font-weight: 700; margin: 0 0 6px; color: var(--on-dark); }
 .autodraft-text { font-size: 13px; line-height: 1.5; color: var(--on-dark-dim); margin: 0 0 14px; }
@@ -1228,6 +1234,10 @@ body {
 }
 .autodraft-regen:hover, .autodraft-dismiss:hover { border-color: rgba(var(--accent-rgb),0.55); color: var(--on-dark); }
 .autodraft-regen:active, .autodraft-dismiss:active { transform: scale(0.98); }
+.autodraft-own {
+  display: inline-flex; align-items: center; min-height: 44px; margin-top: 6px;
+  font-size: 13px; font-weight: 800; color: var(--accent); text-decoration: none;
+}
 
 @media (prefers-reduced-motion: reduce) {
   .autodraft-use, .autodraft-regen, .autodraft-dismiss { transition: none; }

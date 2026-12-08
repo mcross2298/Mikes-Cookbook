@@ -653,7 +653,12 @@ const ok = (n, c) => { console.log((c ? 'PASS ' : 'FAIL ') + n); if (!c) fails++
     // Before any history: the Kitchen panel explains itself, no refuel pick.
     ok('kitchen: empty state on a fresh phone',
       /Nothing logged yet/.test(await gp.locator('.kitchen-card').innerText().catch(() => '')));
-    ok('refuel: no pick without a training session today', (await gp.locator('.refuel').count()) === 0);
+    // G5: the pick shows every day a dinner isn't planned — "Tonight" on a
+    // rest day, "Refuel tonight" once the workout log shows a session.
+    ok('tonight: a rest day with no dinner planned still gets one pick',
+      (await gp.locator('.today-card .refuel').count()) === 1);
+    ok('tonight: on a rest day it reads "Tonight", not "Refuel tonight"',
+      (await gp.locator('.refuel-eyebrow').innerText().catch(() => '')).trim().toUpperCase() === 'TONIGHT');
 
     await gp.evaluate(() => {
       const d = new Date(), k = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -666,6 +671,8 @@ const ok = (n, c) => { console.log((c ? 'PASS ' : 'FAIL ') + n); if (!c) fails++
     await gp.reload({ waitUntil: 'networkidle' });
 
     const refuel = gp.locator('.today-card .refuel');
+    ok('refuel: once the workout log shows a session it reads "Refuel tonight"',
+      (await refuel.locator('.refuel-eyebrow').innerText().catch(() => '')).trim().toUpperCase() === 'REFUEL TONIGHT');
     ok('refuel: the Today card offers one dinner on a training day', (await refuel.count()) === 1);
     const reason = await refuel.locator('.refuel-reason').innerText().catch(() => '');
     ok('refuel: the reason is the protein left today (140 goal - 90 logged = 50 g), got "' + reason + '"',
@@ -697,6 +704,80 @@ const ok = (n, c) => { console.log((c ? 'PASS ' : 'FAIL ') + n); if (!c) fails++
       /1\s*COOKED · 30 DAYS/i.test(kt) && /1\/1\s*TRAINING DAYS REFUELLED/i.test(kt));
     ok('kitchen: says the numbers stay on the device', /nothing is sent anywhere/.test(kt));
     await gctx.close();
+  }
+
+  // ── G5/G6: Today leads Home; planning shows once; backup left Home ──────
+  // First open used to stack a tour banner, "Plan your week" AND "Drafted for
+  // you" (one decision, two cards), with a ~380px Backup & Restore card at the
+  // bottom on every visit. Fresh phone, isolated context.
+  {
+    const hctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    const hp = await hctx.newPage();
+    await hp.goto(B + '/index.html', { waitUntil: 'networkidle' });
+    const order = await hp.evaluate(() => [...document.querySelectorAll('#screen-home > *')].map(e => e.className.split(' ')[0]));
+    const ti = order.indexOf('today-card') >= 0 ? order.indexOf('today-card') : order.indexOf('home-hero-card');
+    ok('home: Today comes before This Week (order: ' + order.join(' > ') + ')',
+      order.indexOf('home-hero') > 0 && order.some(c => c === 'home-hero-card' || c === 'today-card') && ti < order.indexOf('home-hero'));
+    ok('home: planning shows once — the draft IS the This Week card',
+      (await hp.locator('#screen-home .home-hero .autodraft-card').count()) === 1 &&
+      (await hp.locator('#screen-home > .autodraft-card').count()) === 0 &&
+      (await hp.getByRole('button', { name: 'Use this week' }).count()) === 1);
+    ok('home: the draft still offers a way to plan by hand',
+      (await hp.locator('.autodraft-card a', { hasText: 'Plan it myself' }).count()) === 1);
+    ok('home: the header states the training-fuel purpose',
+      /sized to your training/.test(await hp.locator('.home-premise').innerText().catch(() => '')));
+    ok('home: Backup & Restore is not on Home when the account sheet can open',
+      (await hp.locator('#home-backup').count()) === 0 &&
+      (await hp.evaluate(() => !!(window.MCAccount && typeof MCAccount.open === 'function'))));
+    await hp.locator('.home-account-btn').click();
+    await hp.waitForTimeout(300);
+    const sheet = await hp.locator('.acct-sheet').innerText().catch(() => '');
+    ok('home: the 👤 sheet has Export and Import, and says when the last backup was',
+      /Export data/.test(sheet) && /Import data/.test(sheet) && /No backup yet\./.test(sheet));
+    await hctx.close();
+  }
+
+  // ── Recipe page: one floating row, nothing covered on open ──────────────
+  // "＋ Log to tracker" used to float in its own row above Back/Home, so it
+  // covered a second band of content: 30% of "Cooked it" at 390px on open,
+  // the Grocery/Recipe sub-tabs at 320px. It now shares the bottom row.
+  for (const [vw, vh] of [[390, 844], [320, 568]]) {
+    const fctx = await browser.newContext({ viewport: { width: vw, height: vh }, hasTouch: true, isMobile: true });
+    const fp = await fctx.newPage();
+    await fp.goto(B + '/recipe.html?id=honey-garlic-chicken-rice', { waitUntil: 'networkidle' });
+    await fp.waitForTimeout(300);
+    const g = await fp.evaluate(() => {
+      const box = s => { const e = document.querySelector(s); return e ? e.getBoundingClientRect() : null; };
+      const pills = ['.back-fab', '.home-fab', '.ckr-fab'].map(box);
+      const overlap = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) *
+                                Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+      const fixed = [...document.querySelectorAll('a,button')].filter(e => getComputedStyle(e).position === 'fixed');
+      const covered = [];
+      [...document.querySelectorAll('a,button')].forEach(t => {
+        if (fixed.includes(t)) return;
+        const q = t.getBoundingClientRect();
+        if (!q.width || !q.height || q.bottom <= 0 || q.top >= innerHeight) return;
+        fixed.forEach(f => {
+          const a = f.getBoundingClientRect(), ix = overlap(a, q);
+          if (ix / (q.width * q.height) > 0.10) covered.push((t.innerText || '').trim().slice(0, 20));
+        });
+      });
+      return {
+        found: pills.every(Boolean),
+        oneRow: pills.every(Boolean) && Math.max(...pills.map(r => r.top)) - Math.min(...pills.map(r => r.top)) < 6,
+        apart: pills.every(Boolean) && overlap(pills[0], pills[2]) === 0 && overlap(pills[1], pills[2]) === 0,
+        onScreen: pills.every(r => r && r.left >= 0 && r.right <= innerWidth),
+        logName: (document.querySelector('.ckr-fab') || {}).getAttribute ? document.querySelector('.ckr-fab').getAttribute('aria-label') : null,
+        covered
+      };
+    });
+    ok('recipe @' + vw + ': Back, Home and Log share one floating row', g.found && g.oneRow);
+    ok('recipe @' + vw + ': the three pills don\'t overlap each other', g.apart);
+    ok('recipe @' + vw + ': all three are fully on screen', g.onScreen);
+    ok('recipe @' + vw + ': the Log pill keeps its full name for screen readers', g.logName === 'Log to tracker');
+    ok('recipe @' + vw + ': no floating pill covers a button on open' + (g.covered.length ? ' (covers: ' + g.covered.join(', ') + ')' : ''),
+      g.covered.length === 0);
+    await fctx.close();
   }
 
   // ── "Trained today" chip is readable in both themes ─────────────────────

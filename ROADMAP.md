@@ -347,6 +347,9 @@ Cookbook's job is to answer one question for someone who trains: **"what do I ea
 | G2 | **Your kitchen** — an on-device panel: cooks in the last 30 days, all time, distinct recipes, weeks planned, most-cooked. Derived from `:cooked` and `:mealplan:history`; nothing new stored, nothing sent. | `cookbook-home.js`, `cookbook.css`, `tools/smoke-test.js`, Quick Tour | ✅ |
 | G3 | **Recipe standard: a macro panel adds up** — already enforced (`ATWATER_KNOWN`); #183 asks the owner to verify the 8 named recipes against their sources. | `recipes-data.js` (owner-confirmed only) | ⏳ owner |
 | G4 | Workout app links to the Refuel pick after a session | 4-Weeks-to-Open- | later |
+| G5 | **Today leads Home, every day** (owner decision 2026-12-08, round 3). The Today card renders daily and comes first: today's planned meals with Cook/Log, and when no dinner is planned, a pick sized to the protein left today — "Refuel tonight" on a training day, "Tonight" otherwise. Home becomes a daily answer, not a weekly planner. | `cookbook-home.js`, `tools/smoke-test.js`, Quick Tour | ✅ |
+| G6 | **Home trimmed + purpose rewritten.** The draft folds into the This Week card (planning shows once, not twice); the header says what the app is for now; Backup & Restore leaves Home for the 👤 account sheet (which already exports/imports and now shows the last backup), with the stale-backup nudge opening that sheet. Home keeps the full card only if the account sheet can't load. | `cookbook-home.js`, `mc-account.js`, `cookbook.css`, smoke test, Quick Tour | ✅ |
+| G7 | **Photos for the top 20 dinners** — the owner shoots them as he cooks; each lands per the photo hand-off rule. Shot list in the tracking issue. | `images/recipes/`, `recipes-data.js` | ⏳ owner |
 
 **Not in scope:** heritage content (added as the owner hands recipes off), sharing (solo), any reminder (no cue).
 

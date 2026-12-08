@@ -145,6 +145,8 @@ jobs:
         run: node tools/test-sw-strategy.js
       - name: Backup format test (mc-export.js round trip + legacy files — audit C-01)
         run: node tools/test-mc-export.js
+      - name: main-guard tells a merged PR from a direct push (test-main-guard.js — false alarm #184)
+        run: node tools/test-main-guard.js
       - name: No silent localStorage write paths (check-write-paths.js — Gate 17)
         run: node tools/check-write-paths.js
       - name: PWA manifest + icon correctness (test-manifest.js — Gate 18)
@@ -222,10 +224,18 @@ jobs:
         run: python3 tools/build-sw.py --version "ci-${{ github.run_number }}"
       - name: Setup Pages
         uses: actions/configure-pages@v5
+      # One artifact name per attempt. Upload and deploy share this job, so
+      # "Re-run failed jobs" uploads again; with the fixed default name the
+      # second attempt found two "github-pages" artifacts and refused to
+      # deploy (2026-12-08, run 47976901195, after a GitHub-side failure on
+      # attempt 1). Naming by run_attempt keeps a re-run a real retry.
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
           path: '.'
+          name: github-pages-${{ github.run_attempt }}
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
