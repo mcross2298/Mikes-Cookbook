@@ -699,6 +699,49 @@ const ok = (n, c) => { console.log((c ? 'PASS ' : 'FAIL ') + n); if (!c) fails++
     await gctx.close();
   }
 
+  // ── Recipe page: one floating row, nothing covered on open ──────────────
+  // "＋ Log to tracker" used to float in its own row above Back/Home, so it
+  // covered a second band of content: 30% of "Cooked it" at 390px on open,
+  // the Grocery/Recipe sub-tabs at 320px. It now shares the bottom row.
+  for (const [vw, vh] of [[390, 844], [320, 568]]) {
+    const fctx = await browser.newContext({ viewport: { width: vw, height: vh }, hasTouch: true, isMobile: true });
+    const fp = await fctx.newPage();
+    await fp.goto(B + '/recipe.html?id=honey-garlic-chicken-rice', { waitUntil: 'networkidle' });
+    await fp.waitForTimeout(300);
+    const g = await fp.evaluate(() => {
+      const box = s => { const e = document.querySelector(s); return e ? e.getBoundingClientRect() : null; };
+      const pills = ['.back-fab', '.home-fab', '.ckr-fab'].map(box);
+      const overlap = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) *
+                                Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+      const fixed = [...document.querySelectorAll('a,button')].filter(e => getComputedStyle(e).position === 'fixed');
+      const covered = [];
+      [...document.querySelectorAll('a,button')].forEach(t => {
+        if (fixed.includes(t)) return;
+        const q = t.getBoundingClientRect();
+        if (!q.width || !q.height || q.bottom <= 0 || q.top >= innerHeight) return;
+        fixed.forEach(f => {
+          const a = f.getBoundingClientRect(), ix = overlap(a, q);
+          if (ix / (q.width * q.height) > 0.10) covered.push((t.innerText || '').trim().slice(0, 20));
+        });
+      });
+      return {
+        found: pills.every(Boolean),
+        oneRow: pills.every(Boolean) && Math.max(...pills.map(r => r.top)) - Math.min(...pills.map(r => r.top)) < 6,
+        apart: pills.every(Boolean) && overlap(pills[0], pills[2]) === 0 && overlap(pills[1], pills[2]) === 0,
+        onScreen: pills.every(r => r && r.left >= 0 && r.right <= innerWidth),
+        logName: (document.querySelector('.ckr-fab') || {}).getAttribute ? document.querySelector('.ckr-fab').getAttribute('aria-label') : null,
+        covered
+      };
+    });
+    ok('recipe @' + vw + ': Back, Home and Log share one floating row', g.found && g.oneRow);
+    ok('recipe @' + vw + ': the three pills don\'t overlap each other', g.apart);
+    ok('recipe @' + vw + ': all three are fully on screen', g.onScreen);
+    ok('recipe @' + vw + ': the Log pill keeps its full name for screen readers', g.logName === 'Log to tracker');
+    ok('recipe @' + vw + ': no floating pill covers a button on open' + (g.covered.length ? ' (covers: ' + g.covered.join(', ') + ')' : ''),
+      g.covered.length === 0);
+    await fctx.close();
+  }
+
   // ── "Trained today" chip is readable in both themes ─────────────────────
   // Its pale violet text was a literal, so the light theme couldn't reach it.
   // Measured, not computed from CSS: the card behind it is a gradient over a

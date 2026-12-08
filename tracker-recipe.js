@@ -63,19 +63,22 @@
   function injectStyles() {
     if (document.getElementById("ckr-styles")) return;
     var css =
-      ".ckr-fab{position:fixed;right:16px;z-index:50;bottom:calc(78px + env(safe-area-inset-bottom));" +
-        "display:inline-flex;align-items:center;gap:7px;padding:11px 16px;border-radius:999px;border:1px solid var(--accent);" +
-        "background:var(--accent);color:#fff;font-size:13px;font-weight:800;letter-spacing:0.03em;cursor:pointer;font-family:inherit;" +
+      /* One floating row, not two (owner decision 2026-12-08). The pill used to
+         sit in its own row at bottom:78px, above the Back/Home pills, so it
+         covered a second band of content — measured on open: 30% of the Cook
+         Log's "Cooked it" button at 390px, and parts of the Grocery/Recipe
+         sub-tabs at 320px. It now shares the Back/Home row, centred in the gap
+         between them (175px at 390, 105px at 320), and shortens to "＋ Log"
+         below 360px so it still fits that gap. Same bottom offset as
+         .home-fab/.back-fab, including the timer rail's --mc-rail-h. */
+      ".ckr-fab{position:fixed;left:50%;translate:-50% 0;z-index:50;" +
+        "bottom:calc(16px + var(--mc-rail-h, 0px) + env(safe-area-inset-bottom));min-height:44px;box-sizing:border-box;" +
+        "display:inline-flex;align-items:center;gap:5px;padding:0 16px;border-radius:999px;border:1px solid var(--accent);" +
+        "background:var(--accent);color:#fff;font-size:13px;font-weight:800;letter-spacing:0.03em;cursor:pointer;font-family:inherit;white-space:nowrap;" +
         "box-shadow:0 6px 20px rgba(0,0,0,0.40);transition:transform var(--dur-fast,120ms) var(--ease-out,ease);}" +
       ".ckr-fab:active{transform:scale(0.95);}" +
       "body.cooking .ckr-fab{display:none;}" +
-      /* The fab sits at bottom:78px and stands ~39px tall (top edge ~117px),
-         well above the page's default 64px content clearance (--tab-h) — so
-         scrolling content (e.g. the Cook Log's "Cooked it" button) regularly
-         lands underneath it. Reusing --tab-h (already read by every fixed
-         bottom element on the page, including the SW update toast) lifts
-         everything that needs to clear the fab, not just the content. */
-      "body.has-ckr-fab{--tab-h:130px;}" +
+      "@media (max-width:359px){.ckr-fab .ckr-fab-long{display:none;}.ckr-fab{padding:0 14px;}}" +
       ".ckr-ov{position:fixed;inset:0;background:rgba(0,0,0,0.55);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);" +
         "display:flex;align-items:flex-end;justify-content:center;z-index:1200;opacity:0;transition:opacity 0.2s;}" +
       ".ckr-ov.open{opacity:1;}" +
@@ -208,10 +211,11 @@
     if (!mount || mount.querySelector(".ckr-fab")) return;
     var btn = document.createElement("button");
     btn.className = "ckr-fab"; btn.type = "button";
-    btn.innerHTML = "＋ Log to tracker";
+    btn.setAttribute("aria-label", "Log to tracker");
+    btn.innerHTML = '＋ Log<span class="ckr-fab-long"> to tracker</span>';
     btn.onclick = function () { openSheet(recipe, per, fib); };
     mount.appendChild(btn);
-    document.body.classList.add("has-ckr-fab");
+    document.body.classList.add("has-ckr-fab");   // kept as a hook; no longer lifts --tab-h
   }
 
   if (document.readyState === "loading") {
