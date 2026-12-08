@@ -14,21 +14,17 @@ permissions:
 jobs:
   guard:
     runs-on: ubuntu-latest
-    timeout-minutes: 2
+    timeout-minutes: 3
     steps:
+      - uses: actions/checkout@v4
+      # The logic lives in tools/main-guard.sh so tools/test-main-guard.js can
+      # run it against a stub gh. It retries before calling a commit PR-less:
+      # GitHub's commit-to-PR index can lag a push by seconds (false alarm #184).
       - name: Open an issue for commits that came through no pull request
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           COMMITS: ${{ toJson(github.event.commits) }}
           PUSHER: ${{ github.event.pusher.name }}
-        run: |
-          set -euo pipefail
-          orphans=""
-          for sha in $(jq -r '.[].id' <<<"$COMMITS"); do
-            n=$(gh api "repos/$REPO/commits/$sha/pulls" --jq 'length')
-            if [ "$n" = "0" ]; then orphans="$orphans- $sha"$'\n'; fi
-          done
-          if [ -z "$orphans" ]; then echo "Every commit came through a pull request."; exit 0; fi
-          body=$(printf 'These commits reached `main` without a pull request (pushed by %s):\n\n%s\nCheck them, then close this issue.' "$PUSHER" "$orphans")
-          gh api "repos/$REPO/issues" -f title="Commit on main without a pull request" -f body="$body" --jq .html_url
+          HEAD_SHA: ${{ github.sha }}
+        run: bash tools/main-guard.sh

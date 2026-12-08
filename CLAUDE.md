@@ -443,6 +443,7 @@ node tools/test-quick-tour.js
 node tools/test-executive-summary.js
 node tools/test-fetch-recipe-source.js
 node tools/test-sw-strategy.js && node tools/test-mc-export.js
+node tools/test-main-guard.js
 node tools/check-write-paths.js && node tools/test-manifest.js
 python3 tools/build-sw.py --check && node tools/build-data.js --check
 ```

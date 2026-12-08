@@ -202,6 +202,13 @@ anything reaching production):
       including the two asserting the metadata address was never fetched).
   18. `tools/test-sw-strategy.js` — service-worker stale-while-revalidate (LS-4).
   19. `tools/test-mc-export.js` — backup format round trip + legacy files (C-01).
+  19b. `tools/test-main-guard.js` — runs `tools/main-guard.sh` (the logic
+      `main-guard.yml` calls) against a stub `gh`. Added after false alarm #184:
+      merging PR #180 put seven commits on main and GitHub's commit-to-PR index
+      answered `[]` for one of them at push time, so the one-look guard opened an
+      issue. The guard now counts every commit of the pushed head's PR as covered
+      and retries a PR-less lookup before opening anything. The old inline logic
+      fails 3 of its 10 assertions, including the #184 case.
   20. `tools/check-write-paths.js` — no `localStorage.setItem()` call is left
       inside an empty `catch (e) {}` anywhere in the app's real source (the
       "runtime invisibles" audit, 2026-08-31). Audit C-12 built the right
@@ -338,6 +345,7 @@ node tools/test-quick-tour.js
 node tools/test-executive-summary.js
 node tools/test-fetch-recipe-source.js
 node tools/test-sw-strategy.js && node tools/test-mc-export.js
+node tools/test-main-guard.js
 node tools/check-write-paths.js && node tools/test-manifest.js
 python3 tools/build-sw.py --check && node tools/build-data.js --check
 ```
