@@ -617,6 +617,127 @@ const ok = (n, c) => { console.log((c ? 'PASS ' : 'FAIL ') + n); if (!c) fails++
     console.log('SKIP gap #03 pantry-disclosure test — no fragmenting pair found in the current corpus');
   }
 
+  // ── One-tap draft is dinners only (owner decision 2026-12-08) ──────────
+  // Home's "Use this week" used the planner's "all" scope: 21 meals and a
+  // ~160-row grocery list on a fresh phone. Fresh, isolated context so no
+  // earlier scenario's plan suppresses the draft card.
+  {
+    const dctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    const dp = await dctx.newPage();
+    await dp.goto(B + '/index.html', { waitUntil: 'networkidle' });
+    const use = dp.getByRole('button', { name: 'Use this week' });
+    if (!(await use.count())) {
+      ok('one-tap draft: the "Use this week" card shows on a fresh phone', false);
+    } else {
+      await use.click();
+      await dp.waitForTimeout(400);
+      const meals = await dp.evaluate(() => (JSON.parse(localStorage.getItem('mc-cookbook:mealplan') || '{}').meals || []));
+      ok('one-tap draft: fills 7 meals, not 21 (got ' + meals.length + ')', meals.length === 7);
+      ok('one-tap draft: every drafted meal is a dinner', meals.length > 0 && meals.every(m => m.slot === 'Dinner'));
+      ok('one-tap draft: one dinner per day', new Set(meals.map(m => m.day)).size === meals.length);
+    }
+    await dctx.close();
+  }
+
+  // ── Pillar G (owner decision 2026-12-08): training-fuel companion ───────
+  // G1: a day the workout log shows a session, with no dinner planned, puts
+  // ONE dinner in the Today card sized to the protein left today, says why,
+  // and adds it to tonight in one tap. G2: "Your Kitchen" shows the cook's
+  // own on-device numbers, including training days that also had a cook.
+  // Fresh context, seeded the way the workout app writes the same origin.
+  {
+    const gctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    const gp = await gctx.newPage();
+    await gp.goto(B + '/index.html', { waitUntil: 'networkidle' });
+
+    // Before any history: the Kitchen panel explains itself, no refuel pick.
+    ok('kitchen: empty state on a fresh phone',
+      /Nothing logged yet/.test(await gp.locator('.kitchen-card').innerText().catch(() => '')));
+    ok('refuel: no pick without a training session today', (await gp.locator('.refuel').count()) === 0);
+
+    await gp.evaluate(() => {
+      const d = new Date(), k = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+      localStorage.setItem('mc-cookbook:tourSeen', '1');
+      localStorage.setItem('mc_activity', JSON.stringify({ days: { [k]: true }, last: null }));
+      localStorage.setItem('mc_workout_log_v1', JSON.stringify([{ id: 'w1', workoutName: 'Push Day', date: d.toISOString() }]));
+      const days = {}; days[k] = { entries: [{ name: 'Oats', qty: 1, per: { kcal: 600, p: 90, f: 10, c: 80 } }] };
+      localStorage.setItem('mc_macros_v1', JSON.stringify({ goals: { kcal: 2600, p: 140, f: 80, c: 260 }, days: days }));
+    });
+    await gp.reload({ waitUntil: 'networkidle' });
+
+    const refuel = gp.locator('.today-card .refuel');
+    ok('refuel: the Today card offers one dinner on a training day', (await refuel.count()) === 1);
+    const reason = await refuel.locator('.refuel-reason').innerText().catch(() => '');
+    ok('refuel: the reason is the protein left today (140 goal - 90 logged = 50 g), got "' + reason + '"',
+      /^50 g protein left today · this has \d+ g$/.test(reason));
+    const picked = (await refuel.count()) ? await refuel.getAttribute('data-recipe') : null;
+    const p = await gp.evaluate(id => {
+      const r = window.RECIPES.find(x => x.recipe_id === id);
+      const m = r && (r.macro_profiles['serving_' + (r.native_serving || 2)] || Object.values(r.macro_profiles)[0]);
+      return m ? m.protein_g : null;
+    }, picked);
+    ok('refuel: the pick is sized to the gap (30-70 g protein, got ' + p + ')', p >= 30 && p <= 70);
+
+    if (picked) await refuel.getByRole('button', { name: 'Add to tonight' }).click();
+    await gp.waitForTimeout(300);
+    const meals = await gp.evaluate(() => (JSON.parse(localStorage.getItem('mc-cookbook:mealplan') || '{}').meals || []));
+    const code = await gp.evaluate(() => ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][(new Date().getDay() + 6) % 7]);
+    ok('refuel: "Add to tonight" plans exactly that dinner for today',
+      !!picked && meals.length === 1 && meals[0].id === picked && meals[0].day === code && meals[0].slot === 'Dinner');
+    ok('refuel: steps aside once tonight\'s dinner is planned', !!picked && (await gp.locator('.refuel').count()) === 0);
+    ok('refuel: Home still has a single suggestion card (C-09)', (await gp.locator('.today-card').count()) === 1);
+
+    // G2 with history: one cook today on the training day.
+    await gp.evaluate(id => {
+      localStorage.setItem('mc-cookbook:cooked', JSON.stringify({ [id]: [{ at: new Date().toISOString(), photo: null }] }));
+    }, picked || 'shepherds-pie');
+    await gp.reload({ waitUntil: 'networkidle' });
+    const kt = await gp.locator('.kitchen-card').innerText().catch(() => '');
+    ok('kitchen: counts the cook and the refuelled training day, got "' + kt.replace(/\s+/g, ' ') + '"',
+      /1\s*COOKED · 30 DAYS/i.test(kt) && /1\/1\s*TRAINING DAYS REFUELLED/i.test(kt));
+    ok('kitchen: says the numbers stay on the device', /nothing is sent anywhere/.test(kt));
+    await gctx.close();
+  }
+
+  // ── "Trained today" chip is readable in both themes ─────────────────────
+  // Its pale violet text was a literal, so the light theme couldn't reach it.
+  // Measured, not computed from CSS: the card behind it is a gradient over a
+  // token, so hide the text, screenshot the chip, average the real pixels in
+  // a canvas, then take the WCAG contrast against the text colour. 4.5:1 is
+  // AA for text this size (12px bold is not "large text").
+  for (const scheme of ['dark', 'light']) {
+    const tctx = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: scheme });
+    const tp = await tctx.newPage();
+    await tp.goto(B + '/index.html', { waitUntil: 'networkidle' });
+    await tp.evaluate(() => {
+      const d = new Date(), k = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+      localStorage.setItem('mc-cookbook:tourSeen', '1');
+      localStorage.setItem('mc_activity', JSON.stringify({ days: { [k]: true } }));
+    });
+    await tp.reload({ waitUntil: 'networkidle' });
+    const badge = tp.locator('.today-workout-badge');
+    if (!(await badge.count())) { ok('trained-today chip (' + scheme + '): shows on a training day', false); await tctx.close(); continue; }
+    const fg = await badge.evaluate(e => getComputedStyle(e).color);
+    await badge.evaluate(e => { e.style.color = 'transparent'; });
+    const shot = (await badge.screenshot()).toString('base64');
+    const ratio = await tp.evaluate(async ({ shot, fg }) => {
+      const img = new Image(); img.src = 'data:image/png;base64,' + shot; await img.decode();
+      const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+      const g = c.getContext('2d'); g.drawImage(img, 0, 0);
+      // Inner pixels only: the 1px border and rounded corners aren't behind the text.
+      const px = g.getImageData(4, 4, c.width - 8, c.height - 8).data;
+      let r = 0, gr = 0, b = 0, n = 0;
+      for (let i = 0; i < px.length; i += 4) { r += px[i]; gr += px[i + 1]; b += px[i + 2]; n++; }
+      const lum = (R, G, B) => [R, G, B].map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); })
+        .reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+      const m = fg.match(/\d+(\.\d+)?/g).map(Number);
+      const L1 = lum(m[0], m[1], m[2]), L2 = lum(r / n, gr / n, b / n);
+      return (Math.max(L1, L2) + 0.05) / (Math.min(L1, L2) + 0.05);
+    }, { shot, fg });
+    ok('trained-today chip (' + scheme + '): text contrast >= 4.5:1, measured ' + ratio.toFixed(2) + ':1', ratio >= 4.5);
+    await tctx.close();
+  }
+
   // ── Live QA 2026-W49: the 📏 amount editor fits a phone ─────────────────
   // Both inputs are flex items, and a flex item's automatic minimum width is
   // an <input>'s intrinsic width (~242px at 14px), so `flex: 0 0 34%` / `1`

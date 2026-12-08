@@ -109,5 +109,15 @@ window.MC_FEATURES = [
     id: 'cook-timeline',
     name: 'Time It Together — multi-dish cook timeline',
     keywords: ['time it together']
+  },
+  {
+    id: 'refuel-pick',
+    name: 'Refuel tonight — a dinner sized to the protein left on a training day',
+    keywords: ['refuel tonight']
+  },
+  {
+    id: 'your-kitchen',
+    name: 'Your Kitchen — your own on-device cooking numbers',
+    keywords: ['your kitchen']
   }
 ];

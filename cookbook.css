@@ -40,6 +40,12 @@
   --macro-carb:        #7D8C77;   /* = --sage: carbs reuse the app's existing muted-green token */
   --macro-carb-rgb:    125,140,119;
 
+  /* Training signal from the workout app (the Today card's "Trained today"
+     chip). A token, not a literal, so the light theme can deepen it: the
+     dark theme's pale violet text measured 1.12:1 on the light card. */
+  --training-rgb:      167,139,250;
+  --training-fg:       #c4b5fd;
+
   /* Text */
   --on-dark:       #ECEAE6;   /* primary text on dark bg                   */
   --on-dark-dim:   #9CA0A2;   /* muted text on dark bg                     */
@@ -91,6 +97,8 @@
     --on-dark:       #2A2C2E;   /* = --ink: "on-dark" now means "on the (light) shell bg" */
     --on-dark-dim:   #6B6F72;   /* = --ink-dim */
     --line-dark:     rgba(0,0,0,0.10);
+    --training-rgb:  109,40,217;   /* deeper violet: chip text stays >= 4.5:1 on paper */
+    --training-fg:   #4C1D95;
   }
 }
 
@@ -1106,8 +1114,8 @@ body {
    meal entry. */
 .today-workout-badge {
   display: inline-block; margin: -2px 0 10px; padding: 4px 10px; border-radius: 999px;
-  background: rgba(167,139,250,0.14); border: 1px solid rgba(167,139,250,0.3);
-  color: #c4b5fd; font-size: 12px; font-weight: 800;
+  background: rgba(var(--training-rgb),0.14); border: 1px solid rgba(var(--training-rgb),0.3);
+  color: var(--training-fg); font-size: 12px; font-weight: 800;
 }
 .today-meals { display: flex; flex-direction: column; gap: 8px; margin-bottom: 4px; }
 .today-meal {
@@ -1156,6 +1164,33 @@ body {
   font-size: 13px; font-weight: 800;
 }
 .today-timeline-btn:active { transform: scale(0.98); }
+
+/* Refuel pick (Pillar G1) — sits inside the Today card on a training day
+   with no dinner planned. One recipe, one reason, one primary action. */
+.refuel {
+  margin: 4px 0 12px; padding: 12px 14px; border-radius: 12px;
+  background: rgba(var(--accent-rgb), 0.10); border: 1px solid rgba(var(--accent-rgb), 0.32);
+}
+.refuel-eyebrow {
+  margin: 0 0 4px; font-size: 10.5px; font-weight: 800; text-transform: uppercase;
+  letter-spacing: 0.06em; color: var(--accent);
+}
+.refuel-title {
+  display: flex; align-items: center; min-height: 44px; font-size: 16px; font-weight: 800;
+  color: var(--on-dark); text-decoration: none; line-height: 1.3;
+}
+.refuel-reason { margin: 2px 0 12px; font-size: 13px; color: var(--on-dark-dim); line-height: 1.45; }
+.refuel-actions { display: flex; gap: 8px; }
+.refuel-add, .refuel-another {
+  min-height: 44px; appearance: none; cursor: pointer; font-family: var(--sans);
+  border-radius: var(--r-sm); font-size: 13px; font-weight: 800; padding: 0 14px;
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+.refuel-add { flex: 1; background: var(--accent); color: #1a1208; border: 0; }
+.refuel-another {
+  background: transparent; color: var(--on-dark-dim); border: 1px solid var(--line-dark);
+}
+.refuel-add:active, .refuel-another:active { transform: scale(0.97); }
 
 /* ── Weekly consistency recap (Home, Sun/Mon only) ────────────────── */
 .recap-card { margin: 0 20px 18px; padding: 16px 18px 14px; display: flex; flex-direction: column; }
@@ -2890,3 +2925,19 @@ button, a, input, select, textarea, [role="button"], .check-row {
    one vertically only, same fix as .plan-serv-opt. .plan-repeat sits in the
    same adjacent cluster (repeat · swap · remove), so it gets the same fix. */
 .plan-swap, .plan-repeat { min-height: 44px; }
+
+/* ── Your kitchen (Pillar G2): the cook's own on-device numbers ─────── */
+.kitchen-card {
+  margin: 0 0 6px; padding: 14px 16px; border-radius: var(--r-sm, 12px);
+  background: var(--bg-elev); border: 1px solid var(--line-dark);
+}
+.kitchen-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.kitchen-stat { min-width: 0; }
+.kitchen-val { display: block; font-size: 20px; font-weight: 800; color: var(--on-dark); }
+.kitchen-lbl {
+  display: block; font-size: 10.5px; font-weight: 800; text-transform: uppercase;
+  letter-spacing: 0.05em; color: var(--on-dark-dim); line-height: 1.3; margin-top: 2px;
+}
+.kitchen-top { margin: 12px 0 0; font-size: 13px; color: var(--on-dark); }
+.kitchen-note, .kitchen-empty { margin: 10px 0 0; font-size: 12px; color: var(--on-dark-dim); line-height: 1.45; }
+.kitchen-empty { margin: 0; font-size: 13px; }

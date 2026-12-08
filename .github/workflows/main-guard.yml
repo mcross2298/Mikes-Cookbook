@@ -1,0 +1,34 @@
+# Free stand-in for branch protection, ported from Cross-Household-'s own
+# main-guard.yml (owner decision 2026-12-08). Every push to main here is a live
+# GitHub Pages deploy. This blocks nothing: when a commit lands on main that no
+# pull request contains, it opens an issue so the push is seen. Runs only on a
+# push to main and takes seconds.
+name: main-guard
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+  pull-requests: read
+  issues: write
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Open an issue for commits that came through no pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          COMMITS: ${{ toJson(github.event.commits) }}
+          PUSHER: ${{ github.event.pusher.name }}
+        run: |
+          set -euo pipefail
+          orphans=""
+          for sha in $(jq -r '.[].id' <<<"$COMMITS"); do
+            n=$(gh api "repos/$REPO/commits/$sha/pulls" --jq 'length')
+            if [ "$n" = "0" ]; then orphans="$orphans- $sha"$'\n'; fi
+          done
+          if [ -z "$orphans" ]; then echo "Every commit came through a pull request."; exit 0; fi
+          body=$(printf 'These commits reached `main` without a pull request (pushed by %s):\n\n%s\nCheck them, then close this issue.' "$PUSHER" "$orphans")
+          gh api "repos/$REPO/issues" -f title="Commit on main without a pull request" -f body="$body" --jq .html_url

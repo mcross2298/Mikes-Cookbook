@@ -112,8 +112,17 @@ function contradicted(file, phrase, isActuallyTrue, explanation) {
    (tools/check-tour-coverage.js made the same move for the same reason.) */
 const TOUR_TEXT = 'quick-tour-data.js';
 
+/* CLAUDE.md became a short index on 2026-12-08 (owner decision; the same
+   split both sibling apps made). The full file map moved, unchanged, to
+   docs/reference/files.md, so every claim that lived in a file-map row is
+   read THERE now — a claim moved to a file a gate isn't reading is a gate
+   that silently passes. Structural claims that must never come back are
+   checked in CLAUDE.md and in every reference doc. */
+const FILES_REF = 'docs/reference/files.md';
+const ALL_GUIDES = ['CLAUDE.md', 'docs/reference/files.md', 'docs/reference/state.md', 'docs/reference/ci.md'];
+
 /* ── Recipe / collection counts ───────────────────────────────────────── */
-exact('CLAUDE.md', /`RECIPES` array \((\d+) recipes\)/, RECIPES.length, 'recipe count');
+exact(FILES_REF, /`RECIPES` array \((\d+) recipes\)/, RECIPES.length, 'recipe count');
 exact('ROADMAP.md', /- \*\*(\d+) recipes\*\* across/, RECIPES.length, 'recipe count');
 exact('ROADMAP.md', /across \*\*(\d+) dish categories\*\*/, CATEGORIES, 'dish-category count');
 exact(TOUR_TEXT, /(\d+) recipes · serving scaling/, RECIPES.length, 'recipe count');
@@ -128,16 +137,16 @@ exact('README.txt', /COLLECTIONS: (\d+) live/, LIVE.length, 'live-collection cou
 exact('CLAUDE.md', /\*\*Collections\*\* \(`COLLECTIONS`, (\d+) live\)/, LIVE.length, 'live-collection count');
 
 /* ── File-size claims (tolerance) ─────────────────────────────────────── */
-approx('CLAUDE.md', /\*\*The data layer\*\* \(~([\d.]+)k lines/, lines('recipes-data.js') / 1000, 'recipes-data.js line count', 'k lines');
-approx('CLAUDE.md', /\*\*The data layer\*\* \(~[\d.]+k lines \/ ~([\d.]+) MB\)/, kb('recipes-data.js') / 1024, 'recipes-data.js size', ' MB');
-approx('CLAUDE.md', /Shell controller \(~(\d+) KB/, kb('cookbook-home.js'), 'cookbook-home.js size', ' KB');
-approx('CLAUDE.md', /Shell controller \(~\d+ KB, ~([\d.]+)k lines\)/, lines('cookbook-home.js') / 1000, 'cookbook-home.js line count', 'k lines');
-approx('CLAUDE.md', /all component styles \(~(\d+) KB\)/, kb('cookbook.css'), 'cookbook.css size', ' KB');
+approx(FILES_REF, /\*\*The data layer\*\* \(~([\d.]+)k lines/, lines('recipes-data.js') / 1000, 'recipes-data.js line count', 'k lines');
+approx(FILES_REF, /\*\*The data layer\*\* \(~[\d.]+k lines \/ ~([\d.]+) MB\)/, kb('recipes-data.js') / 1024, 'recipes-data.js size', ' MB');
+approx(FILES_REF, /Shell controller \(~(\d+) KB/, kb('cookbook-home.js'), 'cookbook-home.js size', ' KB');
+approx(FILES_REF, /Shell controller \(~\d+ KB, ~([\d.]+)k lines\)/, lines('cookbook-home.js') / 1000, 'cookbook-home.js line count', 'k lines');
+approx(FILES_REF, /all component styles \(~(\d+) KB\)/, kb('cookbook.css'), 'cookbook.css size', ' KB');
 
 /* ── Structural claims ────────────────────────────────────────────────── */
-contradicted('CLAUDE.md', 'There is **no bottom tab bar**.',
+ALL_GUIDES.forEach((f) => contradicted(f, 'There is **no bottom tab bar**.',
   /class="tab-bar"/.test(read('index.html')),
-  'index.html ships a persistent tab bar (`<nav class="tab-bar">`). Describe what it actually is.');
+  'index.html ships a persistent tab bar (`<nav class="tab-bar">`). Describe what it actually is.'));
 contradicted(TOUR_TEXT, "There's no bottom tab bar",
   /class="tab-bar"/.test(read('index.html')),
   'index.html ships a persistent tab bar. Update the tour copy.');
@@ -159,9 +168,21 @@ contradicted('quick-tour-overview.html', 'no bottom tab bar',
   }
 }
 
-contradicted('CLAUDE.md', 'network-first for HTML',
+ALL_GUIDES.forEach((f) => contradicted(f, 'network-first for HTML',
   /stale-while-revalidate/.test(read('sw.js')),
-  'sw.js uses stale-while-revalidate for HTML (audit LS-4), not network-first.');
+  'sw.js uses stale-while-revalidate for HTML (audit LS-4), not network-first.'));
+
+/* ── The index points at every reference doc, and stays an index ─────── */
+{
+  const md = read('CLAUDE.md');
+  ALL_GUIDES.slice(1).forEach((f) => {
+    if (md.indexOf('`' + f + '`') < 0) problems.push(`CLAUDE.md: no longer points at ${f}, so its detail is orphaned`);
+  });
+  // Both sibling apps' splits had a size budget in mind; this one is ~31 KB.
+  // A file creeping back toward 140 KB is a changelog regrowing, not a rule.
+  const kbNow = Buffer.byteLength(md) / 1024;
+  if (kbNow > 45) problems.push(`CLAUDE.md is ${kbNow.toFixed(0)} KB; put detail in docs/reference/ (budget 45 KB)`);
+}
 
 /* ── Report ───────────────────────────────────────────────────────────── */
 if (problems.length) {

@@ -37,7 +37,9 @@
         {tx:"<b>Modules:</b> Browse · Mike's Favorites · Favorites · Add Recipe · Quick Tour."},
         {tx:"<b>📊 Tracker</b> lives in the bottom bar next to Cookbook — not in the module list — so it's reachable from any screen."},
         {tx:"Every spoke has a <span class='tap'>‹ Home</span> arrow — one tap back to the hub."},
-        {tx:"<b>🏋️ Workout app:</b> the icon next to search opens 4 Weeks to Open — one sign-in works in both."}
+        {tx:"<b>🏋️ Workout app:</b> the icon next to search opens 4 Weeks to Open — one sign-in works in both."},
+        {tx:"<b>Refuel tonight:</b> on a day your workout log shows a session and no dinner is planned, the Today card picks one dinner sized to the protein you still need — tap <span class='tap'>Add to tonight</span>, or <span class='tap'>Show another</span>."},
+        {tx:"<b>Your Kitchen:</b> your own numbers — meals cooked in the last 30 days, recipes made, and how many training days you also cooked. Counted on this device only; nothing is sent anywhere."}
       ],
       tip:"On the recipe and collection pages, a floating <b>🏠 Home</b> button does the same job. Every Sunday and Monday, a <b>Past 7 Days</b> card sums up your week — active days, meals cooked, tracker goal days, how many of your planned meals actually got cooked, and, signed in with the workout app linked, how many workouts you finished that week too — right on Home, dismissible per week. Trained today (or mid-streak), the <b>Today</b> card also picks up a real status badge — “🏋️ Trained today” or a streak count — pulled straight from your workout log, even on a day with no meals planned yet. Got two or more dishes planned for today with real prep/cook times? A <b>⏱ Time it together</b> button appears on the Today card — pick when you want everything ready, and it works backward from each dish's own timing to tell you exactly when to start each one so they land together, not staggered."
     },

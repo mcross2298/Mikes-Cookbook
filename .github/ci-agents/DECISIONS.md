@@ -22,6 +22,19 @@ rolling draft PR (`claude/ci-decision-log`).
 - YYYY-MM-DD — #<issue> <title> — APPROVED | REJECTED | DEFERRED — <owner's reason>
 -->
 
+- 2026-12-08 — (audit round 2, no issue) The Cookbook's core job is a training-fuel companion to the workout app — APPROVED — the workout app is in weekly use and the Cookbook isn't (0 synced Cookbook accounts active in 30 days); build on the habit that exists. Cookbook side first; a workout-app "Refuel" link is a later item in that repo.
+- 2026-12-08 — (audit round 2, no issue) Home leads with a "Refuel pick" on a day you trained — APPROVED — one dinner that closes today's protein gap, one tap to add to tonight; takes the existing single suggestion slot (C-09), nothing stacks.
+- 2026-12-08 — (audit round 2, no issue) On-device "Your kitchen" stats — APPROVED — derived from stores already on the device, nothing sent anywhere; the way to see signed-out use, which Supabase can't.
+- 2026-12-08 — (audit round 2, no issue) Recipe standard: a macro panel must add up — APPROVED — already enforced by validate-recipes.js's ATWATER_KNOWN (named list, max(60 kcal, 12%)), which is stricter than the 15% count ratchet the interview offered; kept as is.
+- 2026-12-08 — #183 Verify the 8 recipes whose calories don't match their macros — APPROVED — "Flag, you verify": owner checks each against its source; only confirmed numbers change.
+- 2026-12-08 — (audit round 2, no issue) Heritage collections (Kelli Cross' Recipes, Family Recipes) — DEFERRED — keep them; add family recipes as the owner hands them off; no engineering effort there.
+- 2026-12-08 — #171 CI idea: Home is usable sooner on a cook's first visit over a weak signal — DEFERRED — owner audit interview: keep the no-build-pipeline rule for now; it helps only first visits and the first open after an update. No review date set.
+- 2026-12-08 — (audit, no issue) Two-person sharing with Bri — DEFERRED — "Solo for now": build for one cook; revisit sharing once the app is in weekly use.
+- 2026-12-08 — (audit, no issue) A weekly Sunday cue to plan meals — REJECTED — "No cue": neither the Sunday brief nor an in-app card.
+- 2026-12-08 — (audit, no issue) Home's one-tap draft fills dinners only — APPROVED — the 21-meal draft produced a grocery list too long to shop.
+- 2026-12-08 — (audit, no issue) Grocery amounts read "as you'd buy" — APPROVED — counts stay counts, weights round up; no "0" or decimal amounts.
+- 2026-12-08 — (audit, no issue) Split CLAUDE.md into an index plus reference docs — APPROVED — same split both sibling apps made on Dec 1–2.
+- 2026-12-08 — (audit, no issue) main-guard alert workflow — APPROVED — ported from Cross-Household-.
 - 2026-12-04 — #175 CI idea: every overlay's way out is a full-size tap, and the touch gate opens overlays — APPROVED (shipped) — no reason given
 - 2026-12-04 — #174 CI idea: a recipe shared from another app imports in one tap — APPROVED (shipped) — no reason given
 - 2026-12-04 — #172 CI idea: Cooking Mode is one tap from opening a recipe — APPROVED (shipped) — no reason given
