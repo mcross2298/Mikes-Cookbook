@@ -22,6 +22,11 @@ rolling draft PR (`claude/ci-decision-log`).
 - YYYY-MM-DD — #<issue> <title> — APPROVED | REJECTED | DEFERRED — <owner's reason>
 -->
 
+- 2026-12-08 — (audit round 3, no issue) Today leads Home every day (G5) — APPROVED — the daily reason to open the app: today's meals, or one pick for tonight sized to the protein left.
+- 2026-12-08 — (audit round 3, no issue) Trim Home + rewrite its stated purpose (G6) — APPROVED — the draft folds into This Week; the header says "high-protein dinners sized to your training"; Backup & Restore moves to the 👤 sheet.
+- 2026-12-08 — #185 Photos for the 20 dinners the app shows most (G7) — APPROVED — "You shoot top dinners": owner photographs them as he cooks; measured shot list in the issue.
+- 2026-12-08 — #184 main-guard false alarm — APPROVED (fixed) — retry + PR-commit coverage; the deploy artifact is now named per attempt so a re-run can deploy.
+- 2026-12-08 — (audit round 3, no issue) Recipe page: Log to tracker joins the Back/Home row — APPROVED (fixed) — it covered "Cooked it" on open.
 - 2026-12-08 — (audit round 2, no issue) The Cookbook's core job is a training-fuel companion to the workout app — APPROVED — the workout app is in weekly use and the Cookbook isn't (0 synced Cookbook accounts active in 30 days); build on the habit that exists. Cookbook side first; a workout-app "Refuel" link is a later item in that repo.
 - 2026-12-08 — (audit round 2, no issue) Home leads with a "Refuel pick" on a day you trained — APPROVED — one dinner that closes today's protein gap, one tap to add to tonight; takes the existing single suggestion slot (C-09), nothing stacks.
 - 2026-12-08 — (audit round 2, no issue) On-device "Your kitchen" stats — APPROVED — derived from stores already on the device, nothing sent anywhere; the way to see signed-out use, which Supabase can't.
