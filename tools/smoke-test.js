@@ -639,6 +639,66 @@ const ok = (n, c) => { console.log((c ? 'PASS ' : 'FAIL ') + n); if (!c) fails++
     await dctx.close();
   }
 
+  // ── Pillar G (owner decision 2026-12-08): training-fuel companion ───────
+  // G1: a day the workout log shows a session, with no dinner planned, puts
+  // ONE dinner in the Today card sized to the protein left today, says why,
+  // and adds it to tonight in one tap. G2: "Your Kitchen" shows the cook's
+  // own on-device numbers, including training days that also had a cook.
+  // Fresh context, seeded the way the workout app writes the same origin.
+  {
+    const gctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    const gp = await gctx.newPage();
+    await gp.goto(B + '/index.html', { waitUntil: 'networkidle' });
+
+    // Before any history: the Kitchen panel explains itself, no refuel pick.
+    ok('kitchen: empty state on a fresh phone',
+      /Nothing logged yet/.test(await gp.locator('.kitchen-card').innerText().catch(() => '')));
+    ok('refuel: no pick without a training session today', (await gp.locator('.refuel').count()) === 0);
+
+    await gp.evaluate(() => {
+      const d = new Date(), k = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+      localStorage.setItem('mc-cookbook:tourSeen', '1');
+      localStorage.setItem('mc_activity', JSON.stringify({ days: { [k]: true }, last: null }));
+      localStorage.setItem('mc_workout_log_v1', JSON.stringify([{ id: 'w1', workoutName: 'Push Day', date: d.toISOString() }]));
+      const days = {}; days[k] = { entries: [{ name: 'Oats', qty: 1, per: { kcal: 600, p: 90, f: 10, c: 80 } }] };
+      localStorage.setItem('mc_macros_v1', JSON.stringify({ goals: { kcal: 2600, p: 140, f: 80, c: 260 }, days: days }));
+    });
+    await gp.reload({ waitUntil: 'networkidle' });
+
+    const refuel = gp.locator('.today-card .refuel');
+    ok('refuel: the Today card offers one dinner on a training day', (await refuel.count()) === 1);
+    const reason = await refuel.locator('.refuel-reason').innerText().catch(() => '');
+    ok('refuel: the reason is the protein left today (140 goal - 90 logged = 50 g), got "' + reason + '"',
+      /^50 g protein left today · this has \d+ g$/.test(reason));
+    const picked = (await refuel.count()) ? await refuel.getAttribute('data-recipe') : null;
+    const p = await gp.evaluate(id => {
+      const r = window.RECIPES.find(x => x.recipe_id === id);
+      const m = r && (r.macro_profiles['serving_' + (r.native_serving || 2)] || Object.values(r.macro_profiles)[0]);
+      return m ? m.protein_g : null;
+    }, picked);
+    ok('refuel: the pick is sized to the gap (30-70 g protein, got ' + p + ')', p >= 30 && p <= 70);
+
+    if (picked) await refuel.getByRole('button', { name: 'Add to tonight' }).click();
+    await gp.waitForTimeout(300);
+    const meals = await gp.evaluate(() => (JSON.parse(localStorage.getItem('mc-cookbook:mealplan') || '{}').meals || []));
+    const code = await gp.evaluate(() => ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][(new Date().getDay() + 6) % 7]);
+    ok('refuel: "Add to tonight" plans exactly that dinner for today',
+      !!picked && meals.length === 1 && meals[0].id === picked && meals[0].day === code && meals[0].slot === 'Dinner');
+    ok('refuel: steps aside once tonight\'s dinner is planned', !!picked && (await gp.locator('.refuel').count()) === 0);
+    ok('refuel: Home still has a single suggestion card (C-09)', (await gp.locator('.today-card').count()) === 1);
+
+    // G2 with history: one cook today on the training day.
+    await gp.evaluate(id => {
+      localStorage.setItem('mc-cookbook:cooked', JSON.stringify({ [id]: [{ at: new Date().toISOString(), photo: null }] }));
+    }, picked || 'shepherds-pie');
+    await gp.reload({ waitUntil: 'networkidle' });
+    const kt = await gp.locator('.kitchen-card').innerText().catch(() => '');
+    ok('kitchen: counts the cook and the refuelled training day, got "' + kt.replace(/\s+/g, ' ') + '"',
+      /1\s*COOKED · 30 DAYS/i.test(kt) && /1\/1\s*TRAINING DAYS REFUELLED/i.test(kt));
+    ok('kitchen: says the numbers stay on the device', /nothing is sent anywhere/.test(kt));
+    await gctx.close();
+  }
+
   // ── Live QA 2026-W49: the 📏 amount editor fits a phone ─────────────────
   // Both inputs are flex items, and a flex item's automatic minimum width is
   // an <input>'s intrinsic width (~242px at 14px), so `flex: 0 0 34%` / `1`

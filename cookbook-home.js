@@ -1920,6 +1920,171 @@
     if (w.streak >= 1) return "🔥 " + w.streak + "-day training streak";
     return null;
   }
+  /* ── Your kitchen (Pillar G2, owner decision 2026-12-08) ──────────────
+     The cook's own numbers, on their own device. Supabase can only count
+     signed-in syncs, so signed-out use was invisible to every audit; this
+     reads what is already stored here (the cook log, saved weeks, the
+     workout log via the bridge) and sends nothing anywhere. New storage: none.
+     "Refuelled" is the training-fuel companion's own measure: of the days
+     the workout log shows a session, how many also have a cooked meal. */
+  var KITCHEN_WINDOW_DAYS = 30;
+  function cookEntries() {
+    var map = loadCookedMap(), out = [];
+    Object.keys(map).forEach(function (id) {
+      (Array.isArray(map[id]) ? map[id] : []).forEach(function (e) {
+        var t = Date.parse((typeof e === "string" ? e : (e && e.at)) || "");
+        if (!isNaN(t)) out.push({ id: id, t: t });
+      });
+    });
+    return out;
+  }
+  function kitchenStats(now) {
+    now = now || Date.now();
+    var cut = now - KITCHEN_WINDOW_DAYS * 86400000;
+    var all = cookEntries();
+    var recent = all.filter(function (c) { return c.t >= cut && c.t <= now; });
+    var perRecipe = {};
+    all.forEach(function (c) { perRecipe[c.id] = (perRecipe[c.id] || 0) + 1; });
+    var top = null;
+    Object.keys(perRecipe).forEach(function (id) {
+      if (!top || perRecipe[id] > top.n) top = { id: id, n: perRecipe[id] };
+    });
+    var cookDays = {};
+    recent.forEach(function (c) { cookDays[ymd(new Date(c.t))] = 1; });
+    var trainDays = {};
+    if (window.MCBridge && MCBridge.recentWorkouts) {
+      MCBridge.recentWorkouts(200).forEach(function (w) {
+        var t = +new Date(w.date);
+        if (!isNaN(t) && t >= cut && t <= now) trainDays[ymd(new Date(t))] = 1;
+      });
+    }
+    var trainKeys = Object.keys(trainDays);
+    return {
+      cooks30: recent.length,
+      cooksAll: all.length,
+      recipesAll: Object.keys(perRecipe).length,
+      weeksSaved: loadHistory().length,
+      top: top,
+      trainDays30: trainKeys.length,
+      refuelled30: trainKeys.filter(function (k) { return cookDays[k]; }).length
+    };
+  }
+  function renderKitchenStats() {
+    var s = kitchenStats();
+    var box = el("div", "kitchen-stats");
+    box.appendChild(el("div", "tier-label", "Your Kitchen"));
+    var card = el("div", "kitchen-card");
+    if (!s.cooksAll && !s.trainDays30 && !s.weeksSaved) {
+      card.appendChild(el("p", "kitchen-empty",
+        "Nothing logged yet. Tap Log on a planned meal, or I Cooked This on a recipe, and your numbers show up here. They stay on this device."));
+      box.appendChild(card);
+      return box;
+    }
+    var grid = el("div", "kitchen-grid");
+    function stat(val, lbl) {
+      var t = el("div", "kitchen-stat");
+      t.innerHTML = '<span class="kitchen-val">' + esc(String(val)) + '</span>' +
+                    '<span class="kitchen-lbl">' + esc(lbl) + "</span>";
+      grid.appendChild(t);
+    }
+    stat(s.cooks30, "cooked · 30 days");
+    stat(s.recipesAll, s.recipesAll === 1 ? "recipe made" : "recipes made");
+    if (s.trainDays30) stat(s.refuelled30 + "/" + s.trainDays30, "training days refuelled");
+    else stat(s.weeksSaved, s.weeksSaved === 1 ? "week saved" : "weeks saved");
+    card.appendChild(grid);
+    var topR = s.top && recipeById(s.top.id);
+    if (topR && s.top.n > 1) {
+      card.appendChild(el("p", "kitchen-top", "Most made: " + esc(topR.title) + " · " + s.top.n + "×"));
+    }
+    card.appendChild(el("p", "kitchen-note", "Counted on this device only — nothing is sent anywhere."));
+    box.appendChild(card);
+    return box;
+  }
+
+  /* ── Refuel pick (Pillar G1, owner decision 2026-12-08) ───────────────
+     The Cookbook's core job is a training-fuel companion: on a day the
+     workout log shows a session and no dinner is planned yet, answer "what
+     do I eat tonight?" with ONE dinner sized to the protein still left
+     today, and say why. It lives inside the Today card — the card that
+     already shows on a training day — so Home still has one suggestion
+     card (C-09) and today's other meals keep their Log buttons.
+     No new storage: "Show another" walks the nearest matches in memory. */
+  var REFUEL_SHORTLIST = 5;
+  var refuelOffset = 0;
+  function refuelEligible() {
+    if (!window.MCBridge || !MCBridge.todaysWorkout().trainedToday) return false;
+    var code = todayDayCode();
+    return !planMeals().some(function (m) { return m.day === code && m.slot === "Dinner"; });
+  }
+  // Protein still to eat today, from the shared tracker's goal and log.
+  // null when no goal is set — the pick then targets a solid dinner portion.
+  function proteinLeftToday() {
+    if (!window.MCTrackerStore) return null;
+    var g = MCTrackerStore.getGoals();
+    if (!g || !g.p) return null;
+    var t = MCTrackerStore.totalsOf(MCTrackerStore.entriesFor(MCTrackerStore.todayKey()));
+    return Math.round(g.p - (t.p || 0));
+  }
+  var REFUEL_MIN_P = 30, REFUEL_MAX_P = 60, REFUEL_DEFAULT_P = 45;
+  function refuelShortlist(proteinLeft) {
+    var target = proteinLeft == null ? REFUEL_DEFAULT_P
+      : Math.max(REFUEL_MIN_P, Math.min(REFUEL_MAX_P, proteinLeft));
+    var pool = mealEligibleRecipes("Dinner").map(function (r) {
+      var m = macrosFromTier(perServingMacroTier(r));
+      return m && m.p ? { r: r, m: m } : null;
+    }).filter(Boolean);
+    // Something cooked this week reads as a repeat — skip it if that leaves any.
+    var fresh = pool.filter(function (x) { var d = daysSinceCooked(x.r.recipe_id); return d == null || d >= 7; });
+    if (fresh.length) pool = fresh;
+    pool.sort(function (a, b) {
+      return (Math.abs(a.m.p - target) - Math.abs(b.m.p - target)) ||
+             (a.r.recipe_id < b.r.recipe_id ? -1 : 1);
+    });
+    return pool.slice(0, REFUEL_SHORTLIST);
+  }
+  // Stable within a day (re-renders don't reshuffle it), different across days.
+  function daySeed() {
+    var s = ymd(new Date()), h = 0;
+    for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+    return h;
+  }
+  function refuelReason(proteinLeft, pick) {
+    if (proteinLeft == null) return pick.m.p + " g protein a serving · set a protein goal in Tracker to size this to your day";
+    if (proteinLeft <= 0) return "Protein goal met today · " + pick.m.p + " g protein, " + pick.m.kcal + " kcal a serving";
+    return proteinLeft + " g protein left today · this has " + pick.m.p + " g";
+  }
+  function renderRefuelBlock() {
+    var left = proteinLeftToday();
+    var list = refuelShortlist(left);
+    if (!list.length) return null;
+    var pick = list[(daySeed() + refuelOffset) % list.length];
+    var r = pick.r, code = todayDayCode();
+
+    var box = el("div", "refuel");
+    box.setAttribute("data-recipe", r.recipe_id);
+    box.appendChild(el("p", "refuel-eyebrow", "Refuel tonight"));
+    var title = el("a", "refuel-title", esc((r.icon ? r.icon + " " : "") + r.title));
+    title.href = "recipe.html?id=" + encodeURIComponent(r.recipe_id);
+    box.appendChild(title);
+    box.appendChild(el("p", "refuel-reason", esc(refuelReason(left, pick))));
+
+    var actions = el("div", "refuel-actions");
+    var add = el("button", "refuel-add", "Add to tonight");
+    add.type = "button";
+    add.addEventListener("click", function () {
+      if (addMeal(r.recipe_id, { day: code, slot: "Dinner" })) renderHome();
+    });
+    actions.appendChild(add);
+    if (list.length > 1) {
+      var another = el("button", "refuel-another", "Show another");
+      another.type = "button";
+      another.addEventListener("click", function () { refuelOffset++; renderHome(); });
+      actions.appendChild(another);
+    }
+    box.appendChild(actions);
+    return box;
+  }
+
   function renderTodayCard() {
     var code = todayDayCode();
     var todays = planMeals().filter(function (m) { return m.day === code; });
@@ -1929,7 +2094,9 @@
     var card = el("div", "home-hero-card today-card");
     card.appendChild(el("p", "home-hero-eyebrow", "Today · " + DAY_LONG[code]));
     if (workoutBadge) card.appendChild(el("div", "today-workout-badge", esc(workoutBadge)));
-    if (!todays.length) return card; // workout signal only — no meals planned today
+    var refuel = refuelEligible() ? renderRefuelBlock() : null;
+    if (refuel) card.appendChild(refuel);
+    if (!todays.length) return card; // workout signal (and refuel pick) only — no meals planned today
 
     var list = el("div", "today-meals");
     todays.forEach(function (m) {
@@ -2240,6 +2407,9 @@
         : "Create your own, or paste a link to import one",
       onTap: function () { openAddRecipeChooser(); }
     }));
+
+    var kitchen = renderKitchenStats();
+    if (kitchen) browse.appendChild(kitchen);
 
     // — Help section —
     browse.appendChild(el("div", "tier-label", "Help"));
