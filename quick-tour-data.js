@@ -135,7 +135,7 @@
         {tx:"Set your <b>calorie & macro goals</b>, then start logging by the hour."},
         {tx:"Tap <span class='tap'>Search foods &amp; recipes</span> — it looks through your own cookbook first, then Open Food Facts — or the <span class='tap'>▦ barcode</span> icon to scan a label."},
         {tx:"The scanner <b>auto-detects the barcode</b> and fills in the food's nutrition for you."},
-        {tx:"Optional: tap the <span class='tap'>👤 account</span> icon on Home to sign in and sync your tracker, meal plan, favorites and pantry across devices."},
+        {tx:"Optional: tap the <span class='tap'>👤 account</span> icon on Home to sign in and sync your tracker, meal plan, favorites and pantry across devices. No password? Choose <b>Email me a code instead</b> and type the code from your email."},
         {tx:"Prefer not to sign in? The same 👤 sheet has <b>Export data</b> / <b>Import data</b> — a manual backup file you can save anywhere and restore from — and shows when you last backed up. If it's been a while, Home shows a one-line reminder that opens that sheet."}
       ],
       tip:"No barcode match, or offline? It drops you into <b>manual entry</b> so you can log it anyway — with a link to add the product to Open Food Facts' database right from that screen, so the next scan (yours or anyone else's) finds it. Never sign in? Everything keeps working exactly as before, fully offline on this device — just export a backup file every so often for safekeeping.",

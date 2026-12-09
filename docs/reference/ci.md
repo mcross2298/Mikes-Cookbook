@@ -320,6 +320,19 @@ anything reaching production):
       by the exemption.
   24. `tools/build-sw.py --check` — precache list is current.
   25. Shared-module drift vs the 4-Weeks-to-Open- canonical copies (LS-1).
+  26. `tools/check-auth-parity.js` (#181, owner decision 2026-12-09) — runs in
+      the same step, against the workout app's `mc-supabase.js` and
+      `mc-account.js` from main. The whole files can't match (each holds its
+      own app's data calls, stores and sheet sections), so it compares the
+      sign-in functions' source with whole-line comments set aside:
+      `loadSDK`, `currentUser`, `signInPassword`, `sendCode`, `verifyCode`,
+      `signOut`, and the account sheet's password and email-code flow, plus
+      the Supabase URL/key and the code timings. Measured on the Cookbook's
+      main before the port: 16 of 21 differ. Two pieces stay local on
+      purpose: `onSignedIn()` (this app repaints its Home account buttons,
+      the workout app its avatar) and the pending-code key
+      (`mc-cookbook:authCodePending`). Fix a difference in 4-Weeks-to-Open-
+      first, then copy it here.
 - **`deploy`** — `needs: verify`, and gated to `main` by
   `github.event_name != 'pull_request' && github.ref == 'refs/heads/main'`, so
   nothing ever deploys from a PR branch. Regenerates the SW with

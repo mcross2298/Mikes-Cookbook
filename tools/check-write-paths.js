@@ -66,6 +66,11 @@ const ALLOWED_SILENT = [
   // A bare ISO timestamp feeding the "Last backup: …" line — cosmetic;
   // losing it means the nudge fires a little early next time, nothing more.
   { file: 'mc-export.js', arg: 'BACKUP_KEY' },
+  // The email sign-in code's pending address (#181). Losing it means a
+  // reopened app shows the email form instead of the code box; the code in
+  // the email still works. writePending() is copied from the workout app
+  // and held identical by check-auth-parity.js, so it keeps its shape.
+  { file: 'mc-account.js', arg: 'PENDING_KEY' },
   // One-time legacy-key migration (audit C-14, slated for deletion
   // 2027-01-08 per tracker-store.js's own header). Self-healing: a failure
   // here just means the migration is retried on the next load, and the
