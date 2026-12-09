@@ -223,7 +223,10 @@ decisions on record; they win over anything here.
 - **Week generation is one engine (C-04):** `wkGenerateWeek` over `WEEK_MODES`
   (`balanced`, `macro`, `time`). Time passes no `dayBias` on purpose — changing
   that is a product decision. Home's one-tap draft uses the `dinner` scope
-  (owner decision 2026-12-08).
+  (owner decision 2026-12-08). Balanced and Time charge each repeat of a dish
+  category within a slot's week (`SMW_WEEK_CATEGORY_PENALTY`, owner approval
+  2026-12-09, #186): the day-before penalty alone let winter's soup bonus fill
+  half the week. `smoke-test.js` holds a December draft under 40% soup.
 - **Don't extract the planner** without first counting the names it uses from
   the rest of `cookbook-home.js` (66 at C-08). Contiguous is not separable.
 - **Duplicated on purpose:** `prettyNumber`/`smallAmount`/`parseQtyNumber`/

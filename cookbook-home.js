@@ -1013,6 +1013,11 @@
   ];
   var SMW_RECENCY_CAP_DAYS = 60;   // never-cooked / long-ago treated as equally "fresh"
   var SMW_REPEAT_CATEGORY_PENALTY = 15;
+  // #186: the penalty above only looks at the day before, so in winter the
+  // soup bonus let soups alternate into half the week (55% of 40 drafts).
+  // Each earlier pick of the same category in this slot's week costs this
+  // much more, so the season still leans the week without filling it.
+  var SMW_WEEK_CATEGORY_PENALTY = 10;
   var SMW_HARD_EXCLUDE_DAYS = 7;   // cooked this recently: skip unless the pool would go empty
   var SMW_OVERLAP_WEIGHT = 4;      // points per shared ingredient with recipes already picked this week
   var SMW_OVERLAP_CAP = 6;         // cap the bonus so overlap nudges ties rather than steamrolling recency/variety
@@ -1039,12 +1044,13 @@
     var delta = (SMW_REST_KCAL_TARGET - (m.calories || 0)) * SMW_REST_KCAL_WEIGHT;
     return Math.max(-SMW_REST_KCAL_CAP, Math.min(SMW_REST_KCAL_CAP, delta));
   }
-  function smwScoreCandidate(r, usedIds, prevCategory, usedIngredientKeys, dayBias) {
+  function smwScoreCandidate(r, usedIds, prevCategory, usedIngredientKeys, dayBias, weekCategoryCounts) {
     var score = 0;
     if (usedIds.has(r.recipe_id)) score -= 1000;
     var days = daysSinceCooked(r.recipe_id);
     score += (days == null) ? SMW_RECENCY_CAP_DAYS : Math.min(days, SMW_RECENCY_CAP_DAYS);
     if (prevCategory && r.dish_category === prevCategory) score -= SMW_REPEAT_CATEGORY_PENALTY;
+    if (weekCategoryCounts) score -= (weekCategoryCounts[r.dish_category] || 0) * SMW_WEEK_CATEGORY_PENALTY;
     if (usedIngredientKeys) {
       var keys = recipeIngredientKeys(r), overlap = 0;
       Object.keys(keys).forEach(function (k) { if (usedIngredientKeys[k]) overlap++; });
@@ -1119,7 +1125,12 @@
 
   function wkTrackVariety(st, pick) {
     st.prevCategoryBySlot[pick.slot] = pick.recipe.dish_category;
+    wkCountCategory(st, pick.slot, pick.recipe.dish_category);
     mergeIngredientKeys(st.usedIngredientKeys, recipeIngredientKeys(pick.recipe));
+  }
+  function wkCountCategory(st, slot, cat) {
+    var c = st.categoryCountsBySlot[slot] = st.categoryCountsBySlot[slot] || {};
+    c[cat] = (c[cat] || 0) + 1;
   }
 
   var WEEK_MODES = {
@@ -1129,7 +1140,8 @@
         var dayBias = smwDayBiasFor(ctx.run.dayBiasPattern, ctx.day);
         return function (r) {
           return smwScoreCandidate(r, ctx.state.usedIds, ctx.state.prevCategoryBySlot[ctx.slot],
-                                   ctx.state.usedIngredientKeys, dayBias);
+                                   ctx.state.usedIngredientKeys, dayBias,
+                                   ctx.state.categoryCountsBySlot[ctx.slot]);
         };
       },
       track: wkTrackVariety
@@ -1160,7 +1172,8 @@
       score: function (ctx) {
         return function (r) {
           return smwScoreCandidate(r, ctx.state.usedIds, ctx.state.prevCategoryBySlot[ctx.slot],
-                                   ctx.state.usedIngredientKeys);
+                                   ctx.state.usedIngredientKeys, undefined,
+                                   ctx.state.categoryCountsBySlot[ctx.slot]);
         };
       },
       track: wkTrackVariety
@@ -1174,7 +1187,7 @@
     var scope = SMART_SCOPES.filter(function (s) { return s.key === scopeKey; })[0] || SMART_SCOPES[0];
     var mode = wkMode(modeKey);
     var run = mode.prepare ? mode.prepare(args || {}) : {};
-    var st = { usedIds: new Set(), usedIngredientKeys: {}, prevCategoryBySlot: {}, grid: [] };
+    var st = { usedIds: new Set(), usedIngredientKeys: {}, prevCategoryBySlot: {}, categoryCountsBySlot: {}, grid: [] };
     DAYS.forEach(function (day) {
       if (mode.skipDay && mode.skipDay(day, run)) return;
       scope.slots.forEach(function (slot, slotIndex) {
@@ -1202,13 +1215,15 @@
     var scope = SMART_SCOPES.filter(function (s) { return s.key === (args && args.scopeKey); })[0] || SMART_SCOPES[0];
     var mode = wkMode(modeKey);
     var run = mode.prepare ? mode.prepare(args || {}) : {};
-    var st = { usedIds: new Set(), usedIngredientKeys: {}, prevCategoryBySlot: {}, grid: grid };
+    var st = { usedIds: new Set(), usedIngredientKeys: {}, prevCategoryBySlot: {}, categoryCountsBySlot: {}, grid: grid };
     grid.forEach(function (g) {
       if (g.day === day && g.slot === slot) return;
       st.usedIds.add(g.id);
       if (!mode.track) return;
       var r = recipeById(g.id);
-      if (r) mergeIngredientKeys(st.usedIngredientKeys, recipeIngredientKeys(r));
+      if (!r) return;
+      mergeIngredientKeys(st.usedIngredientKeys, recipeIngredientKeys(r));
+      wkCountCategory(st, g.slot, r.dish_category);
     });
     var dayIdx = DAYS.indexOf(day);
     var prevEntry = dayIdx > 0

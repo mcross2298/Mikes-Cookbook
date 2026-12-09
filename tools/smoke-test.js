@@ -1300,6 +1300,54 @@ const ok = (n, c) => { console.log((c ? 'PASS ' : 'FAIL ') + n); if (!c) fails++
     await tourCtx.close();
   }
 
+  // #186: in winter the one-tap dinner draft was half soup. The soup bonus
+  // applied on every slot and the repeat penalty only looked at the day
+  // before, so soups alternated. The engine is private to cookbook-home.js,
+  // so this serves that file with a one-line hook (keep_fnames keeps the
+  // name in the minified copy too) and drafts 40 weeks on a pinned December
+  // date. main measured: 55% soup, 4 of one category every week.
+  {
+    const wkCtx = await browser.newContext();
+    await wkCtx.addInitScript(() => {
+      const D = Date; const off = new D('2026-12-08T18:00:00').getTime() - D.now();
+      globalThis.Date = class extends D {
+        constructor(...a) { if (a.length) super(...a); else super(D.now() + off); }
+        static now() { return D.now() + off; }
+      };
+    });
+    let hooked = false;
+    await wkCtx.route('**/cookbook-home.js*', async (route) => {
+      const r = await route.fetch(); const t = await r.text();
+      hooked = t.includes('function wkGenerateWeek(');
+      route.fulfill({ response: r, body: t.replace('function wkGenerateWeek(',
+        'window.__wk = function () { return wkGenerateWeek.apply(null, arguments); }; function wkGenerateWeek(') });
+    });
+    const wp = await wkCtx.newPage();
+    await wp.goto(B + '/index.html', { waitUntil: 'networkidle' });
+    const wk = await wp.evaluate(() => {
+      if (!window.__wk || !window.RECIPES) return null;
+      const byId = {}; RECIPES.forEach((r) => { byId[r.recipe_id] = r; });
+      let soup = 0, slots = 0, maxSum = 0;
+      for (let i = 0; i < 40; i++) {
+        const cats = {};
+        __wk('dinner', 'balanced').grid.forEach((g) => {
+          const c = byId[g.id].dish_category; cats[c] = (cats[c] || 0) + 1; slots++;
+          if (c === 'Soups, Stews & Chilis') soup++;
+        });
+        maxSum += Math.max(...Object.values(cats));
+      }
+      return { soupShare: soup / slots, avgMax: maxSum / 40 };
+    });
+    ok('week draft: the engine hook attached', hooked && !!wk);
+    if (wk) {
+      ok('week draft: a December dinner draft is not half soup (' + Math.round(wk.soupShare * 100) + '%, max 40%)',
+        wk.soupShare <= 0.40);
+      ok('week draft: no category fills a week (avg most-of-one ' + wk.avgMax.toFixed(1) + ', max 3)',
+        wk.avgMax <= 3);
+    }
+    await wkCtx.close();
+  }
+
   await browser.close();
   console.log(fails ? '\n' + fails + ' SMOKE FAILURES' : '\nsmoke: all checks passed');
   process.exit(fails ? 1 : 0);
