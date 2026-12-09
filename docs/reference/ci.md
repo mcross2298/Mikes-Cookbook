@@ -65,7 +65,8 @@ anything reaching production):
   9. `tools/test-mc-units.js` — the ingredient unit/density/aisle model (CI
      initiative 2). Its corpus-wide fragmentation count is a **ratchet, not a
      fixed assertion**: measured at 179 of 854 ingredient identities (was 208
-     before this file existed) and allowed to fall freely as `DENSITY` grows,
+     before this file existed; 171 since #182 read package sizes like
+     "(16-oz) bag" as weights) and allowed to fall freely as `DENSITY` grows,
      but never to rise — a new recipe introducing a unit this file can't
      reconcile should fail review, not disappear into a grocery row silently.
   10. `tools/test-mc-search.js` — search ranking + a performance budget (CI

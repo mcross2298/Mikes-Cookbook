@@ -196,6 +196,11 @@
     // near-constant average for a boneless cut sold portioned this way.
     "chicken breast":                  { breast: 170, default: 170 },
     "boneless skinless chicken breast":{ breast: 170, default: 170 },
+    "boneless, skinless chicken breast":{ breast: 170, default: 170 },  // #182: the comma is part of the merge name
+    // A boneless, skinless thigh averages about 4 oz raw. Bone-in "chicken
+    // thigh" is left out: its weight depends on the cut and is not this file's guess.
+    "boneless skinless chicken thigh":  { thigh: 113, default: 113 },
+    "boneless, skinless chicken thigh": { thigh: 113, default: 113 },
     "bacon":                            { slice: 28 },
     "uncured bacon":                    { slice: 28 }
   };
@@ -218,12 +223,38 @@
      `num` is the already-parsed numeric quantity (or null for "to taste"
      etc. — callers keep their own text fallback for that case exactly as
      before; this function is only about the numeric path). */
+  /* ── Package sizes (#182) ────────────────────────────────────────────────
+     "1 (16-oz) bag", "2 cans (15 oz)", "1 15-oz can", "1 large (150g)",
+     "2 large (about 14 oz each)": the author wrote the weight down, so it is
+     a fact, not a DENSITY estimate. Returns the weight of ONE unit in ounces
+     and the word left once the size is taken out ("bag", "can", "large",
+     or "" for a bare "(300g)"), singular. Null when no weight is written. */
+  var PKG_SIZE_RE = /(?:about|approx\.?|~)?\s*(\d+(?:\.\d+)?)\s*-?\s*(oz|ounces?|g|grams?|lbs?|pounds?)\b(?:\s+each)?/i;
+  function packageSize(rawUnit) {
+    var s = (rawUnit || "").trim();
+    var m = s.match(PKG_SIZE_RE);
+    if (!m || unitInfo(s.toLowerCase())) return null;
+    var n = parseFloat(m[1]), w = m[2].toLowerCase().charAt(0);
+    var oz = w === "g" ? n * OZ_PER_GRAM : w === "l" || w === "p" ? n * 16 : n;
+    var word = s.replace(PAREN_RE, " ").replace(PKG_SIZE_RE, " ").replace(/\s+/g, " ").trim().toLowerCase();
+    if (/[^a-z ]/.test(word)) return null;
+    word = singularizeUnit(word);
+    var size = m[1] + (w === "g" ? " g" : w === "l" || w === "p" ? "-lb" : "-oz");
+    // On a counted item the size is the whole amount ("3 medium (~1 lb)",
+    // "4 (600g total)", "2 (300g)" bell peppers) unless it says "each". On a
+    // package word it is one package: a "(15-oz) can" is per can.
+    var total = isCountWord(word) && !/\beach\b/i.test(s);
+    return { oz: oz, word: word, size: size, total: total };
+  }
+
   function resolveUnit(mergeName, rawUnit, num) {
     var u = normalizeUnit(rawUnit);
     var info = unitInfo(u);
     if (info) return { kind: "conv", cls: info.cls, base: num == null ? null : num * info.f, viaDensity: false };
 
     if (num != null) {
+      var pk = packageSize(rawUnit);
+      if (pk) return { kind: "conv", cls: "wt", base: pk.total ? pk.oz : num * pk.oz, viaDensity: false, pkg: pk };
       var g = densityGrams(mergeName, u);
       if (g != null) return { kind: "conv", cls: "wt", base: num * g * OZ_PER_GRAM, viaDensity: true };
       if (isCountWord(u)) return { kind: "count" };
@@ -273,6 +304,7 @@
     isCountWord: isCountWord,
     DENSITY: DENSITY,
     densityGrams: densityGrams,
+    packageSize: packageSize,
     resolveUnit: resolveUnit,
     AISLE_ORDER: AISLE_ORDER,
     aisleFor: aisleFor,

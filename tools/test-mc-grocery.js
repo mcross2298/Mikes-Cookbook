@@ -218,7 +218,8 @@ function findRow(item) {
     G.buildGrocery().forEach(function (g) { g.rows.forEach(function (row) {
       rows++;
       if (/(^|· )0 [a-z]/.test(row.qty)) { zero++; bad.push(r.recipe_id + ': ' + row.qty + ' ' + row.item); }
-      if (/\d\.\d/.test(row.qty)) { twoDec++; bad.push(r.recipe_id + ': ' + row.qty + ' ' + row.item); }
+      // An authored package size ("(5.2-oz) package") is a label, not an amount.
+      if (/\d\.\d/.test(row.qty.replace(/\([^)]*\)/g, ''))) { twoDec++; bad.push(r.recipe_id + ': ' + row.qty + ' ' + row.item); }
     }); });
   });
   ok('6n. corpus sweep covered real rows (' + rows + ')', rows > 1000);
@@ -260,6 +261,46 @@ function findRow(item) {
   rows = rowsFor(['g4']);
   eq('7e. one clove reads singular', rows[0] && rows[0].qty, '1 clove');
   eq('7f. the identity key is shared', G.groceryMergeName('Garlic cloves'), G.groceryMergeName('Garlic'));
+  G.configure({ recipeById: function (id) { return RECIPES[id] || null; }, planMeals: function () { return PLAN; } });
+}
+
+/* ── 8. Package sizes and counted cuts (#182) ─────────────────────────────
+   Measured on main with all 318 recipes planned at once: 141 rows showed two
+   amounts side by side. "Boneless, skinless chicken thighs => 28 · 8 oz",
+   "Frozen cauliflower rice => 1 bag · 8 oz", "Ground turkey => 3 lb · 1
+   package": the recipes wrote the package's weight inside the unit, and the
+   comma in "Boneless, skinless" missed the DENSITY row. 8a-8i fail on main. */
+{
+  const U = app.MCUnits;
+  const pk = U.packageSize('(16-oz) bag');
+  ok('8a. "(16-oz) bag" is one 16-oz bag', pk && pk.oz === 16 && pk.word === 'bag' && !pk.total);
+  const tot = U.packageSize('medium (~1 lb)');
+  ok('8b. a size on a counted item is the total ("3 medium (~1 lb)")', tot && tot.oz === 16 && tot.total);
+  const each = U.packageSize('large (about 14 oz each)');
+  ok('8c. ...unless it says "each"', each && each.oz === 14 && !each.total);
+  eq('8d. a plain unit is not a package', U.packageSize('oz'), null);
+
+  const R8 = {
+    p1: { recipe_id: 'p1', ingredients_by_serving: { serving_2: [{ item: 'Frozen cauliflower rice', quantity: '1', unit: '(16-oz) bag', category: 'Produce' }] } },
+    p2: { recipe_id: 'p2', ingredients_by_serving: { serving_2: [{ item: 'Frozen cauliflower rice', quantity: '8', unit: 'oz', category: 'Produce' }] } },
+    p3: { recipe_id: 'p3', ingredients_by_serving: { serving_2: [{ item: 'Frozen cauliflower rice', quantity: '1', unit: '(16-oz) bags', category: 'Produce' }] } },
+    t1: { recipe_id: 't1', ingredients_by_serving: { serving_2: [{ item: 'Boneless, skinless chicken thighs', quantity: '4', unit: '', category: 'Meat' }] } },
+    t2: { recipe_id: 't2', ingredients_by_serving: { serving_2: [{ item: 'Boneless, skinless chicken thighs', quantity: '8', unit: 'oz', category: 'Meat' }] } },
+    b1: { recipe_id: 'b1', ingredients_by_serving: { serving_2: [{ item: 'Boneless skinless chicken breasts', quantity: '4', unit: '(600g total)', category: 'Meat' }] } }
+  };
+  function rows8(ids) {
+    G.configure({ recipeById: id => R8[id] || null, planMeals: () => ids.map((id, i) => ({ uid: 'q' + i, id: id, serving: 2 })) });
+    return G.buildGrocery().reduce((a, g) => a.concat(g.rows), []);
+  }
+  let r = rows8(['p1', 'p3']);
+  eq('8e. two same-size bags read as bags, pluralized', r[0] && r[0].qty, '2 (16-oz) bags');
+  r = rows8(['p1', 'p2']);
+  eq('8f. a bag and a loose weight sum to one weight', r[0] && r[0].qty, '1 1/2 lb');
+  r = rows8(['t1', 't2']);
+  ok('8g. counted thighs and weighed thighs make one amount, not "4 · 8 oz"', r.length === 1 && !/·/.test(r[0].qty));
+  r = rows8(['b1']);
+  eq('8h. "4 (600g total)" stays a count of 4', r[0] && r[0].qty, '4');
+  ok('8i. ...and keeps the authored 600 g, not 4 x 600 g', r[0] && r[0].derived && r[0].derived[0] === '4 each ≈ 600 g');
   G.configure({ recipeById: function (id) { return RECIPES[id] || null; }, planMeals: function () { return PLAN; } });
 }
 

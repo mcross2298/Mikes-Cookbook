@@ -209,7 +209,7 @@ const U = loadUnits();
   const fragmenting = Object.values(buckets).filter((s) => s.size > 1).length;
 
   const OLD_BASELINE = 208;         // pre-mc-units.js, same corpus, documented in CI-INITIATIVES.md
-  const RATCHET_CEILING = 179;      // current measurement — lower this as DENSITY/aliases improve, never raise it
+  const RATCHET_CEILING = 171;      // current measurement (179 → 171: package sizes, #182) — lower this as DENSITY/aliases improve, never raise it
 
   console.log('  corpus fragmentation: ' + fragmenting + ' / ' + totalIdentities +
     ' identities resolve to >1 quantity bucket (was ' + OLD_BASELINE + ' before mc-units.js)');

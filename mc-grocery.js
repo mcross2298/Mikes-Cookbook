@@ -306,14 +306,23 @@
         if (num != null && res.kind === "conv") {
           bk.base += res.base;
           bk.hasNum = true;
-          if (res.viaDensity && bk.countOnly) {
-            var cu = MCUnits.normalizeUnit(unit) || "";
+          var pk = res.pkg, pkWord = pk && !MCUnits.isCountWord(pk.word) ? pk.word : null;
+          if ((res.viaDensity || pk) && bk.countOnly) {
+            // A package counts in its own size ("2 (16-oz) bags"); two sizes,
+            // or a package and a loose weight, fall back to the total weight.
+            var cu = pkWord ? "pkg:" + pk.size + " " + pkWord
+              : pk ? pk.word : (MCUnits.normalizeUnit(unit) || "");
             if (bk.countUnit === null || bk.countUnit === cu) {
-              if (bk.countUnit === null) bk.countUnitRaw = unit;
+              if (bk.countUnit === null) bk.countUnitRaw = pk ? pk.word : unit;
               bk.countUnit = cu; bk.countSum += num;
+              if (pkWord) {
+                bk.countOne = "(" + pk.size + ") " + pkWord;
+                bk.countMany = bk.countOne + (/(x|ch|sh|s)$/.test(pkWord) ? "es" : "s");
+              }
               // Keep one singular and one plural spelling the recipes used, so
               // "1 clove" + "3 cloves" reads "4 cloves" in either order.
-              if (unit.trim().toLowerCase() === cu) { if (!bk.countOne) bk.countOne = unit; }
+              else if (pk) { if (!bk.countOne) bk.countOne = pk.word; }
+              else if (unit.trim().toLowerCase() === cu) { if (!bk.countOne) bk.countOne = unit; }
               else if (!bk.countMany) bk.countMany = unit;
             } else bk.countOnly = false;
           } else bk.countOnly = false;
@@ -322,6 +331,10 @@
           // UI can show its work rather than present an estimate as if it were
           // an authored quantity. Deduped: the same "N word ≈ Ng" note from two
           // different meals collapses to one line.
+          if (pk && !pkWord) {
+            var pnote = prettyQty(num) + " " + (pk.word || "each") + " ≈ " + Math.round(res.base / MCUnits.OZ_PER_GRAM) + " g";
+            if (it.derived.indexOf(pnote) < 0) it.derived.push(pnote);
+          }
           if (res.viaDensity) {
             var note = prettyQty(num) + " " + (MCUnits.normalizeUnit(unit) || "each") +
               " ≈ " + Math.round(num * MCUnits.densityGrams(mergeName, MCUnits.normalizeUnit(unit))) + " g";
