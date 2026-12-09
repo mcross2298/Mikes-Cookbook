@@ -88,7 +88,10 @@ in the kitchen on a phone.
 npm, no transpiler.** The only "build" tool is a small Python script that
 regenerates the service-worker precache list. Keep it this way — do not
 introduce a framework, package manager, or build pipeline without explicit
-direction.
+direction. The one exception is deploy-only (owner approval 2026-12-09, #171):
+the `deploy` job minifies the JavaScript it publishes with
+`tools/minify-deploy.js` (terser pinned at 5.36.0 in a scratch prefix, the same
+pin as 4-Weeks-to-Open-). The repository and the dev loop are never minified.
 
 ## Running it
 
@@ -220,7 +223,10 @@ decisions on record; they win over anything here.
 - **Week generation is one engine (C-04):** `wkGenerateWeek` over `WEEK_MODES`
   (`balanced`, `macro`, `time`). Time passes no `dayBias` on purpose — changing
   that is a product decision. Home's one-tap draft uses the `dinner` scope
-  (owner decision 2026-12-08).
+  (owner decision 2026-12-08). Balanced and Time charge each repeat of a dish
+  category within a slot's week (`SMW_WEEK_CATEGORY_PENALTY`, owner approval
+  2026-12-09, #186): the day-before penalty alone let winter's soup bonus fill
+  half the week. `smoke-test.js` holds a December draft under 40% soup.
 - **Don't extract the planner** without first counting the names it uses from
   the rest of `cookbook-home.js` (66 at C-08). Contiguous is not separable.
 - **Duplicated on purpose:** `prettyNumber`/`smallAmount`/`parseQtyNumber`/
@@ -420,7 +426,8 @@ Quick Tour coverage and truth, Executive Summary truth, bridge + sync merge,
 set-store removals, timers, split data layer + generated-data freshness, units,
 search, import parser, pantry + grocery, scale + timeline, scaling formatter,
 photos, the edge function's SSRF guards, SW strategy, backup format, silent
-write paths, manifest, the Playwright smoke test, the touch-target ratchet
+write paths, manifest, the Playwright smoke test (run twice: on the source and
+on a minified copy, since deploy minifies), the touch-target ratchet
 (`check-a11y.mjs`), precache freshness, and shared-module drift. Several are
 **ratchets** (units fragmentation, touch targets, silent writes): a number may
 fall, never rise — lower it when you fix something, never raise it.

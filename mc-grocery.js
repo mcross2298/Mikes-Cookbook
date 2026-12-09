@@ -184,10 +184,23 @@
   // and singularizing. Empty until specific pairs are confirmed.
   var ITEM_ALIASES = {
     // "fajita chicken seasoning": "fajita seasoning"
+    "garlic clove": "garlic"     // #182: 101 lines say "Garlic cloves", 44 say "Garlic" in cloves
   };
   function groceryMergeName(item) {
     var norm = singularizeForMerge(item.toLowerCase().trim());
     return ITEM_ALIASES[norm] || norm;
+  }
+  // An alias whose old name carried the counting word ("Garlic cloves" with
+  // no unit is a count of cloves) has to hand that word to the unit, or the
+  // count lands in a different bucket from "Garlic, 2 cloves". Only a bare or
+  // size-word unit is rewritten; "Garlic cloves, 1 tbsp" keeps its tbsp.
+  var ALIAS_COUNT_UNIT = { "garlic clove": "clove" };
+  function aliasCountUnit(item, unit, num) {
+    var noun = ALIAS_COUNT_UNIT[singularizeForMerge(item.toLowerCase().trim())];
+    var u = unit.toLowerCase();
+    if (!noun || !(u === "" || u === "medium" || u === "large" || u === "whole" || u === "small")) return unit;
+    var word = (u === "small" ? "small " : "") + noun;
+    return num != null && num > 1 ? word + "s" : word;
   }
 
   // ── Purchase-unit rounding ────────────────────────────────────────────
@@ -237,6 +250,15 @@
   // AISLE_ORDER (a real store layout — see mc-units.js — not the raw
   // Meat/Dairy/Produce/Pantry data-integrity enum), each holding one row per
   // item keyed for check-off.
+  function countWord(bk, n) {
+    if (n <= 1) return bk.countOne || bk.countUnitRaw;
+    if (bk.countMany) return bk.countMany;
+    var one = bk.countOne || bk.countUnitRaw;
+    // Two "1 clove" lines make "2 cloves". Only a plain word whose plural is
+    // an "s" and singularizes back (not leaf, pinch, or a size word).
+    return /^[a-z ]*[a-eg-rtuvwz]$/i.test(one) && !isDiscreteUnit(one) &&
+      MCUnits.normalizeUnit(one + "s") === bk.countUnit ? one + "s" : one;
+  }
   function buildGrocery() {
     var items = {}, order = [];
     planMeals().forEach(function (meal) {
@@ -262,6 +284,7 @@
         if (it.mealUids.indexOf(meal.uid) < 0) it.mealUids.push(meal.uid);
 
         var num = parseQty(ing.quantity);
+        unit = aliasCountUnit(item, unit, num);
         var res = MCUnits.resolveUnit(mergeName, unit, num);
         var bkey = res.kind === "conv" ? ("cls:" + res.cls)
           : res.kind === "count" ? "u:__count__"
@@ -275,7 +298,8 @@
                 // shows the count ("2 carrots"), not the estimate. One
                 // authored weight, or two different count words, and the row
                 // falls back to the weight.
-                countOnly: true, countSum: 0, countUnit: null, countUnitRaw: "" }
+                countOnly: true, countSum: 0, countUnit: null, countUnitRaw: "",
+                countOne: "", countMany: "" }
             : { kind: "raw", unit: res.kind === "count" ? "" : res.unit, sum: 0, hasNum: false };
           it.bucketOrder.push(bkey);
         }
@@ -287,6 +311,10 @@
             if (bk.countUnit === null || bk.countUnit === cu) {
               if (bk.countUnit === null) bk.countUnitRaw = unit;
               bk.countUnit = cu; bk.countSum += num;
+              // Keep one singular and one plural spelling the recipes used, so
+              // "1 clove" + "3 cloves" reads "4 cloves" in either order.
+              if (unit.trim().toLowerCase() === cu) { if (!bk.countOne) bk.countOne = unit; }
+              else if (!bk.countMany) bk.countMany = unit;
             } else bk.countOnly = false;
           } else bk.countOnly = false;
           // A density-derived amount is a judgment call (mc-units.js's DENSITY
@@ -329,8 +357,9 @@
             var bk = it.buckets[bkey];
             if (bk.kind === "conv") {
               if (bk.hasNum && bk.base > 0 && bk.countOnly && bk.countSum > 0) {
-                var cw = bk.countUnit === "each" ? "" : bk.countUnitRaw;
-                parts.push(Math.ceil(bk.countSum - 1e-9) + (cw ? " " + cw : ""));
+                var cn = Math.ceil(bk.countSum - 1e-9);
+                var cw = bk.countUnit === "each" ? "" : countWord(bk, cn);
+                parts.push(cn + (cw ? " " + cw : ""));
               } else if (bk.hasNum && bk.base > 0) parts.push(prettyMeasure(bk.base, bk.cls));
             } else if (bk.hasNum && bk.sum > 0) {
               var shown = isDiscreteUnit(bk.unit) ? Math.ceil(bk.sum - 1e-9) : prettyQty(bk.sum);
