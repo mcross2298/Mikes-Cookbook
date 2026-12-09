@@ -215,10 +215,13 @@ jobs:
           base="https://raw.githubusercontent.com/mcross2298/4-Weeks-to-Open-/main"
           for f in mc-foodapi.js mc-macrocalc.js mc-barcode.js \
                    mc-bridge.js mc-install.js mc-backup-status.js \
-                   tools/test-mc-bridge.js tools/sync-shared-modules.py; do
+                   tools/test-mc-bridge.js tools/sync-shared-modules.py \
+                   mc-supabase.js mc-account.js; do
             curl -fsSL --retry 3 "$base/$f" -o "/tmp/canonical/$f"
           done
           python3 /tmp/canonical/tools/sync-shared-modules.py --check --root /tmp/canonical --cookbook-dir .
+          # #181: the sign-in functions match the workout app's, not the whole files.
+          node tools/check-auth-parity.js --canonical /tmp/canonical
 
   deploy:
     needs: verify

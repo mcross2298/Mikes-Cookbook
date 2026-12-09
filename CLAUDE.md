@@ -237,6 +237,9 @@ decisions on record; they win over anything here.
   (`tools/build-sw.py`); `tracker-foodapi.js`/`tracker-calc.js`/
   `tracker-barcode.js`, `mc-bridge.js`, `mc-install.js`, `mc-backup-status.js`,
   `tools/test-mc-bridge.js` (edited in 4-Weeks-to-Open-, drift-gated in CI).
+- **Sign-in is copied, not shared whole (#181):** the sign-in functions in
+  `mc-supabase.js` and `mc-account.js` match 4-Weeks-to-Open-'s, and
+  `tools/check-auth-parity.js` fails CI when they drift. Change them there first.
 - **`fetch-recipe-source` exports nothing.** Its test reads the source text;
   an `export` would make the committed file differ from the deployed one.
 - **Photos render through `MCCards.photoFor()` only** — never read `r.photo`
@@ -342,7 +345,7 @@ trainee has one tracker store). Rules:
 - Sync is per signed-in account; there is **no household sharing** (owner
   decision 2026-12-08: solo for now).
 
-Keys today: `mc-cookbook:favorites` `mc-cookbook:pantry` `mc-cookbook:setlog` `mc-cookbook:pantryqty` `mc-cookbook:mealplan` `mc-cookbook:mealplan:grocery` `mc-cookbook:mealplan:history` `mc-cookbook:mealplan:custom` `mc-cookbook:mealplan:macrohistory` `mc_macros_v1` `mc-cookbook:userrecipes` `mc-cookbook:cooked` `mc-cookbook:<recipe_id>:s<serving>:<kind>` `mc-cookbook:photos` `mc-cookbook:photosMigratedV1` `mc-cookbook:timers` `mc-cookbook:timecheck` `mc-cookbook:lastBackupAt` `mc-cookbook:mealplan:autodraft-dismissed` `mc-cookbook:mealplan:recap-dismissed` `mc-cookbook:tourSeen` `mc-cookbook:owner` `mc-cookbook:mikesFavorites:draft` `mc-cookbook:lastScreen` `mc-cookbook:cookfont` `mc-cookbook:tracker:v1`.
+Keys today: `mc-cookbook:favorites` `mc-cookbook:pantry` `mc-cookbook:setlog` `mc-cookbook:pantryqty` `mc-cookbook:mealplan` `mc-cookbook:mealplan:grocery` `mc-cookbook:mealplan:history` `mc-cookbook:mealplan:custom` `mc-cookbook:mealplan:macrohistory` `mc_macros_v1` `mc-cookbook:userrecipes` `mc-cookbook:cooked` `mc-cookbook:<recipe_id>:s<serving>:<kind>` `mc-cookbook:photos` `mc-cookbook:photosMigratedV1` `mc-cookbook:timers` `mc-cookbook:timecheck` `mc-cookbook:lastBackupAt` `mc-cookbook:mealplan:autodraft-dismissed` `mc-cookbook:mealplan:recap-dismissed` `mc-cookbook:tourSeen` `mc-cookbook:authCodePending` `mc-cookbook:owner` `mc-cookbook:mikesFavorites:draft` `mc-cookbook:lastScreen` `mc-cookbook:cookfont` `mc-cookbook:tracker:v1`.
 
 Favorites re-render across tabs by listening to the `storage` event.
 
@@ -455,6 +458,7 @@ node tools/test-fetch-recipe-source.js
 node tools/test-sw-strategy.js && node tools/test-mc-export.js
 node tools/test-main-guard.js
 node tools/check-write-paths.js && node tools/test-manifest.js
+node tools/check-auth-parity.js --canonical <dir with 4-Weeks-to-Open-'s mc-supabase.js + mc-account.js>
 python3 tools/build-sw.py --check && node tools/build-data.js --check
 ```
 

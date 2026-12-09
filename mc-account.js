@@ -6,6 +6,12 @@
    trainee signs in with the same email/password they use in the workout app,
    and their tracker data (mc_macros_v1) reconciles across both.
 
+   Two ways in, as in the workout app: email + password, or "Email me a code
+   instead" (MC_SB.sendCode / verifyCode), for accounts with no password and
+   for an installed iPhone app, which can't see the session an email link
+   opens in Safari (#181). The sign-in functions are copied from
+   4-Weeks-to-Open- and tools/check-auth-parity.js fails CI if they drift.
+
    Entry point: a small account button in the Home top bar, to the left of the
    search button. Home re-renders from scratch on every visit (cookbook-home.js
    is a hub-and-spoke SPA, not a persistent header), so cookbook-home.js calls
@@ -58,6 +64,10 @@
       '.acct-info{font-size:13px;color:var(--sage);background:rgba(125,140,119,0.12);' +
         'border:1px solid rgba(125,140,119,0.3);border-radius:var(--r-sm);padding:11px 12px;margin-bottom:16px;line-height:1.5;}' +
       '.acct-err{font-size:13px;color:#e0685a;margin-top:10px;min-height:18px;text-align:center;}' +
+      '.acct-or{font-size:13px;color:var(--on-dark-dim);text-align:center;margin:14px 0 2px;}' +
+      '.acct-row{display:flex;gap:8px;}.acct-row .acct-btn{flex:1;}' +
+      '.acct-secondary:disabled{opacity:0.5;cursor:default;}' +
+      '.acct-sheet input#acctCode{font-size:22px;font-weight:800;letter-spacing:0.3em;text-align:center;}' +
       '.acct-hr{border-top:1px solid var(--line-dark);margin:18px 0 14px;}' +
       '.acct-backup .acct-btn{margin-top:8px;}';
     var st = document.createElement('style');
@@ -87,6 +97,8 @@
         '<div class="acct-title">Sign in</div>' +
         '<div class="acct-sub">Sign-in needs an internet connection, and this device is currently offline. Everything else — your tracker, meal plan and My Recipes — keeps working normally offline; come back here once you’re back online.</div>' +
         '<div class="acct-note">Accounts are provided by the app owner — ask for an invite to get one.</div>';
+    } else if (readPending()) {
+      renderCodeEntry(body);
     } else {
       body.innerHTML =
         '<div class="acct-title">Sign in</div>' +
@@ -94,10 +106,13 @@
         '<input id="acctEmail" type="email" autocomplete="email" placeholder="Email"/>' +
         '<input id="acctPw" type="password" autocomplete="current-password" placeholder="Password"/>' +
         '<button class="acct-btn acct-primary" id="acctSignin">Sign in</button>' +
+        '<div class="acct-or">No password? Get a one-time code by email.</div>' +
+        '<button class="acct-btn acct-secondary" id="acctCodeStart">Email me a code instead</button>' +
         '<div class="acct-err" id="acctErr"></div>' +
         '<div class="acct-note">Accounts are provided by the app owner — ask for an invite to get one.</div>';
       body.querySelector('#acctSignin').addEventListener('click', doSignIn);
       body.querySelector('#acctPw').addEventListener('keydown', function (e) { if (e.key === 'Enter') doSignIn(); });
+      body.querySelector('#acctCodeStart').addEventListener('click', doSendCode);
     }
     appendInstallSection(body);
     appendBackupSection(body);
@@ -210,21 +225,165 @@
     var btn = document.getElementById('acctSignin');
     if (!email || !pw) { err.textContent = 'Enter your email and password.'; return; }
     btn.disabled = true; btn.textContent = 'Signing in…'; err.textContent = '';
-    MC_SB.signInPassword(email, pw).then(function () {
-      return MC_SB.currentUser();
-    }).then(function (u) {
-      currentUserObj = u;
-      updateButtons();
-      close();
-      if (window.MC_SYNC && MC_SYNC.kick) MC_SYNC.kick();
-    }).catch(function (e) {
+    MC_SB.signInPassword(email, pw).then(onSignedIn).catch(function (e) {
       var m = (e && e.message) ? e.message : 'Sign-in failed.';
-      // C-I3: covers the race where the sheet opened (and the form still
+      // W2-2: covers the race where the sheet opened (and the form still
       // rendered) before MC_SB.ready settled -- by the time this rejects,
-      // the SDK-load outcome is known.
+      // the SDK-load outcome is known, so re-check rather than surface the
+      // raw "Supabase not configured" throw.
       if (MC_SB.sdkLoadFailed) m = 'Sign-in needs an internet connection — you’re currently offline. Try again once you’re back online.';
       else if (/invalid login/i.test(m)) m = 'Wrong email or password.';
       else if (/email not confirmed/i.test(m)) m = 'Please confirm your email (check your inbox) before signing in.';
+      err.textContent = m;
+      btn.disabled = false; btn.textContent = 'Sign in';
+    });
+  }
+
+  // Shared by password and email-code sign-in. The workout app's copy paints
+  // its .avatar; the Cookbook repaints every mounted Home account button.
+  function onSignedIn() {
+    return MC_SB.currentUser().then(function (u) {
+      currentUserObj = u;
+      updateButtons();
+      close();
+      if (window.MC_SYNC && MC_SYNC.kick) MC_SYNC.kick();   // start syncing now
+    });
+  }
+
+  // ---- Email-code sign-in ------------------------------------------------
+  // The pending email survives the app being closed while the user checks
+  // their inbox (iOS often unloads an installed app in the background), so
+  // reopening the sheet goes straight back to the code box. It is cleared on
+  // success, on "Use a different email", and after an hour, when the code has
+  // expired anyway. Device-only bookkeeping: never synced or exported.
+  var PENDING_KEY = 'mc-cookbook:authCodePending';   // the workout app's is mc_auth_code_pending
+  var PENDING_TTL_MS = 60 * 60 * 1000;
+  var RESEND_WAIT_S = 60;   // Supabase's default wait between codes
+  var resendTimer = null;
+
+  function readPending() {
+    try {
+      var p = JSON.parse(localStorage.getItem(PENDING_KEY) || 'null');
+      if (p && typeof p.email === 'string' && p.email && typeof p.t === 'number' &&
+          Date.now() - p.t < PENDING_TTL_MS) return p;
+    } catch (e) {}
+    clearPending();
+    return null;
+  }
+  function writePending(email) {
+    try { localStorage.setItem(PENDING_KEY, JSON.stringify({ email: email, t: Date.now() })); } catch (e) {}
+  }
+  function clearPending() {
+    try { localStorage.removeItem(PENDING_KEY); } catch (e) {}
+  }
+
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (ch) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+    });
+  }
+
+  function sendErrorText(e) {
+    var m = (e && e.message) ? e.message : '';
+    if (MC_SB.sdkLoadFailed) return 'Sign-in needs an internet connection — you’re currently offline. Try again once you’re back online.';
+    if (/signups? not allowed|user not found|otp_disabled/i.test(m)) return 'There’s no account for that email. Ask the app owner for an invite.';
+    if (/security purposes|rate limit|after \d+ seconds/i.test(m)) return 'A code was just sent. Wait a minute before asking for another.';
+    if (/invalid.*email|email.*invalid/i.test(m)) return 'That doesn’t look like a valid email address.';
+    return m || 'Couldn’t send the code. Try again.';
+  }
+
+  function doSendCode() {
+    var email = (document.getElementById('acctEmail').value || '').trim();
+    var err = document.getElementById('acctErr');
+    var btn = document.getElementById('acctCodeStart');
+    if (!email) { err.textContent = 'Enter your email first.'; return; }
+    btn.disabled = true; btn.textContent = 'Sending code…'; err.textContent = '';
+    MC_SB.sendCode(email).then(function () {
+      writePending(email);
+      render();
+      var codeEl = document.getElementById('acctCode');
+      if (codeEl) codeEl.focus();
+    }).catch(function (e) {
+      err.textContent = sendErrorText(e);
+      btn.disabled = false; btn.textContent = 'Email me a code instead';
+    });
+  }
+
+  function renderCodeEntry(body) {
+    var p = readPending();
+    body.innerHTML =
+      '<div class="acct-title">Enter your code</div>' +
+      '<div class="acct-sub">We emailed a sign-in code to <b>' + esc(p.email) + '</b>. ' +
+        'Keep this screen open, check your email, then type the code here. ' +
+        'It can take a minute to arrive — check spam too.</div>' +
+      '<input id="acctCode" type="text" inputmode="numeric" pattern="[0-9]*" ' +
+        'autocomplete="one-time-code" maxlength="10" placeholder="Code" aria-label="Sign-in code"/>' +
+      '<button class="acct-btn acct-primary" id="acctCodeVerify">Sign in</button>' +
+      '<div class="acct-err" id="acctErr"></div>' +
+      '<div class="acct-row">' +
+        '<button class="acct-btn acct-secondary" id="acctResend">Resend code</button>' +
+        '<button class="acct-btn acct-secondary" id="acctCodeBack">Different email</button>' +
+      '</div>' +
+      '<div class="acct-note">Each code works once and expires after a while. Use the newest email if you get more than one.</div>';
+    var codeEl = body.querySelector('#acctCode');
+    body.querySelector('#acctCodeVerify').addEventListener('click', doVerifyCode);
+    codeEl.addEventListener('keydown', function (e) { if (e.key === 'Enter') doVerifyCode(); });
+    body.querySelector('#acctResend').addEventListener('click', doResendCode);
+    body.querySelector('#acctCodeBack').addEventListener('click', function () {
+      clearPending();
+      render();
+    });
+    startResendCountdown(p.t);
+  }
+
+  function startResendCountdown(sentAt) {
+    if (resendTimer) { clearInterval(resendTimer); resendTimer = null; }
+    function tick() {
+      var btn = document.getElementById('acctResend');
+      if (!btn) { clearInterval(resendTimer); resendTimer = null; return; }
+      var left = RESEND_WAIT_S - Math.floor((Date.now() - sentAt) / 1000);
+      if (left > 0) { btn.disabled = true; btn.textContent = 'Resend in ' + left + 's'; }
+      else {
+        btn.disabled = false; btn.textContent = 'Resend code';
+        clearInterval(resendTimer); resendTimer = null;
+      }
+    }
+    tick();
+    if (RESEND_WAIT_S - Math.floor((Date.now() - sentAt) / 1000) > 0) resendTimer = setInterval(tick, 1000);
+  }
+
+  function doResendCode() {
+    var p = readPending();
+    var err = document.getElementById('acctErr');
+    var btn = document.getElementById('acctResend');
+    if (!p) { render(); return; }
+    btn.disabled = true; btn.textContent = 'Sending…'; err.textContent = '';
+    MC_SB.sendCode(p.email).then(function () {
+      writePending(p.email);
+      err.textContent = '';
+      startResendCountdown(Date.now());
+    }).catch(function (e) {
+      err.textContent = sendErrorText(e);
+      btn.disabled = false; btn.textContent = 'Resend code';
+    });
+  }
+
+  function doVerifyCode() {
+    var p = readPending();
+    var err = document.getElementById('acctErr');
+    var btn = document.getElementById('acctCodeVerify');
+    if (!p) { render(); return; }
+    var code = (document.getElementById('acctCode').value || '').replace(/\D/g, '');
+    if (code.length < 6) { err.textContent = 'Enter the full code from the email.'; return; }
+    btn.disabled = true; btn.textContent = 'Signing in…'; err.textContent = '';
+    MC_SB.verifyCode(p.email, code).then(function () {
+      clearPending();
+      return onSignedIn();
+    }).catch(function (e) {
+      var m = (e && e.message) ? e.message : '';
+      if (MC_SB.sdkLoadFailed) m = 'Sign-in needs an internet connection — you’re currently offline. Try again once you’re back online.';
+      else if (/expired|invalid|otp/i.test(m)) m = 'That code is wrong or has expired. Use the newest email, or tap Resend code.';
+      else m = m || 'Sign-in failed. Try again.';
       err.textContent = m;
       btn.disabled = false; btn.textContent = 'Sign in';
     });

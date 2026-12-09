@@ -128,6 +128,11 @@ starts from a true list:
 - `mc-cookbook:mealplan:recap-dismissed` — the week key of the dismissed weekly
   recap card. Also a bare string, not JSON.
 - `mc-cookbook:tourSeen` — `"1"` once the Quick Tour banner is taken or closed.
+- `mc-cookbook:authCodePending` — `{email, t}` while an email sign-in code is on
+  its way (#181), so reopening the app after checking email goes straight back
+  to the code box. Cleared on sign-in, on "Different email", and after an
+  hour. **Device-local:** sign-in bookkeeping, never synced or exported. The
+  workout app keeps its own (`mc_auth_code_pending`).
 - `mc-cookbook:owner` — `"1"` when owner mode is unlocked (`?owner=1`, or five
   taps on the "Mike's" eyebrow). Gates the Mike's Favorites editing toolbar.
 - `mc-cookbook:mikesFavorites:draft` — owner-mode local draft of

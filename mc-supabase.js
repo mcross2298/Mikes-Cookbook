@@ -65,7 +65,11 @@
   function currentUser() {
     return ready.then(function (c) {
       if (!c) return null;
-      return c.auth.getUser().then(function (r) { return (r && r.data && r.data.user) || null; });
+      return c.auth.getSession().then(function (r) {
+        var u = r && r.data && r.data.session && r.data.session.user;
+        if (u) return u;
+        return c.auth.getUser().then(function (r2) { return (r2 && r2.data && r2.data.user) || null; });
+      });
     });
   }
 
@@ -73,6 +77,35 @@
     return ready.then(function (c) {
       if (!c) throw new Error('Supabase not configured');
       return c.auth.signInWithPassword({ email: email, password: password }).then(function (r) {
+        if (r.error) throw r.error;
+        return r.data;
+      });
+    });
+  }
+
+  // Email-code sign-in (mc-account.js "Email me a code instead"). The code is
+  // typed into the app itself, so an installed iPhone app signs in without the
+  // email link opening Safari, which keeps its own separate session.
+  // shouldCreateUser:false keeps accounts invite-only: an unknown email is
+  // refused instead of becoming a new account. The same email also carries the
+  // link ({{ .ConfirmationURL }}), so a desktop user can still just click it.
+  function sendCode(email) {
+    return ready.then(function (c) {
+      if (!c) throw new Error('Supabase not configured');
+      return c.auth.signInWithOtp({
+        email: email,
+        options: { shouldCreateUser: false, emailRedirectTo: location.href }
+      }).then(function (r) {
+        if (r.error) throw r.error;
+        return r.data;
+      });
+    });
+  }
+
+  function verifyCode(email, code) {
+    return ready.then(function (c) {
+      if (!c) throw new Error('Supabase not configured');
+      return c.auth.verifyOtp({ email: email, token: code, type: 'email' }).then(function (r) {
         if (r.error) throw r.error;
         return r.data;
       });
@@ -110,6 +143,8 @@
     get sdkLoadFailed() { return sdkLoadFailed; },
     currentUser: currentUser,
     signInPassword: signInPassword,
+    sendCode: sendCode,
+    verifyCode: verifyCode,
     signOut: signOut,
     callFunction: callFunction
   };
