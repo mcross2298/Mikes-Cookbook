@@ -228,5 +228,40 @@ function findRow(item) {
   G.configure({ recipeById: function (id) { return RECIPES[id] || null; }, planMeals: function () { return PLAN; } });
 }
 
+/* ── 7. Garlic cloves and Garlic are one row (#182) ─────────────────────────
+   101 corpus lines author "Garlic cloves" with no unit (a count of cloves);
+   44 author "Garlic" in cloves. Same product, so one row, and the count
+   reads as cloves, plural only when it is more than one. */
+{
+  const GR = {
+    g1: { recipe_id: 'g1', ingredients_by_serving: { serving_2: [
+      { item: 'Garlic cloves', quantity: '3', unit: '', category: 'Produce' } ] } },
+    g2: { recipe_id: 'g2', ingredients_by_serving: { serving_2: [
+      { item: 'Garlic', quantity: '1', unit: 'clove', category: 'Produce' } ] } },
+    g3: { recipe_id: 'g3', ingredients_by_serving: { serving_2: [
+      { item: 'Garlic', quantity: '2', unit: 'tsp', category: 'Produce' } ] } },
+    g4: { recipe_id: 'g4', ingredients_by_serving: { serving_2: [
+      { item: 'Garlic clove', quantity: '1', unit: '', category: 'Produce' } ] } }
+  };
+  function rowsFor(ids) {
+    G.configure({ recipeById: function (id) { return GR[id] || null; },
+      planMeals: function () { return ids.map(function (id, i) { return { uid: 'u' + i, id: id, serving: 2 }; }); } });
+    const out = [];
+    G.buildGrocery().forEach(function (g) { g.rows.forEach(function (r) { if (/garlic/i.test(r.item)) out.push(r); }); });
+    return out;
+  }
+  let rows = rowsFor(['g1', 'g2']);
+  eq('7a. "Garlic cloves" and "Garlic" in cloves merge into one row', rows.length, 1);
+  eq('7b. ...counted as cloves', rows[0] && rows[0].qty, '4 cloves');
+  rows = rowsFor(['g2', 'g1']);
+  eq('7c. the plural reads right whichever recipe comes first', rows[0] && rows[0].qty, '4 cloves');
+  rows = rowsFor(['g1', 'g2', 'g3']);
+  eq('7d. a teaspoon amount joins the same row, not a second one', rows.length, 1);
+  rows = rowsFor(['g4']);
+  eq('7e. one clove reads singular', rows[0] && rows[0].qty, '1 clove');
+  eq('7f. the identity key is shared', G.groceryMergeName('Garlic cloves'), G.groceryMergeName('Garlic'));
+  G.configure({ recipeById: function (id) { return RECIPES[id] || null; }, planMeals: function () { return PLAN; } });
+}
+
 console.log(`test-mc-grocery: ${pass} passed, ${fail} failed`);
 if (fail > 0) process.exit(1);
