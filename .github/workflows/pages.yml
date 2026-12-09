@@ -166,6 +166,16 @@ jobs:
           python3 -m http.server 8765 &
           sleep 1
           node tools/smoke-test.js
+          # #171: the deploy job minifies what it publishes, so the same smoke
+          # test runs once more against a minified copy of this tree. The code
+          # that deploys is code a gate drove. terser lives in a scratch prefix
+          # outside the checkout, pinned with 4-Weeks-to-Open-'s (bump both).
+          npm install --prefix /tmp/min-ci --no-save terser@5.36.0
+          mkdir -p /tmp/min-tree && git archive HEAD | tar -x -C /tmp/min-tree
+          NODE_PATH=/tmp/min-ci/node_modules node tools/minify-deploy.js /tmp/min-tree --report
+          (cd /tmp/min-tree && python3 -m http.server 8766 &)
+          sleep 1
+          node tools/smoke-test.js http://localhost:8766
           # `npm init` leaves package.json (and npm may leave package-lock.json)
           # sitting in the working tree for the rest of THIS job's steps, even
           # though nothing here is ever committed. build-sw.py's precache scan
@@ -222,6 +232,13 @@ jobs:
         uses: actions/checkout@v4
       - name: Regenerate service worker (auto version + precache list)
         run: python3 tools/build-sw.py --version "ci-${{ github.run_number }}"
+      - name: Minify the published JavaScript (#171 — the repository is never minified)
+        # Same tool and pin the verify job's smoke test already ran against a
+        # minified copy. Runs after build-sw.py so the precache list is built
+        # from the real file names; minifying changes bytes, not names.
+        run: |
+          npm install --prefix /tmp/min-ci --no-save terser@5.36.0
+          NODE_PATH=/tmp/min-ci/node_modules node tools/minify-deploy.js . --report
       - name: Setup Pages
         uses: actions/configure-pages@v5
       # One artifact name per attempt. Upload and deploy share this job, so

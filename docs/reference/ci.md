@@ -322,7 +322,14 @@ anything reaching production):
 - **`deploy`** — `needs: verify`, and gated to `main` by
   `github.event_name != 'pull_request' && github.ref == 'refs/heads/main'`, so
   nothing ever deploys from a PR branch. Regenerates the SW with
-  `--version ci-<run>` and publishes the repo root to GitHub Pages.
+  `--version ci-<run>`, minifies the published JavaScript with
+  `tools/minify-deploy.js` (#171, owner approval 2026-12-09; terser 5.36.0 in a
+  scratch prefix, `toplevel: false` and kept function names because classic
+  scripts share one scope; `supabase-vendor.js` is copied as is) and publishes
+  the repo root to GitHub Pages. The repository itself is never minified. The
+  smoke-test step in `verify` runs `tools/smoke-test.js` a second time against
+  a minified copy of the tree, so what deploys is code a gate drove. Measured
+  when it landed: Home's scripts 374 → 247 KB gzipped.
 
 Before pushing, run the same gates locally:
 
