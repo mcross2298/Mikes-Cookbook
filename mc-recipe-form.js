@@ -304,12 +304,21 @@
 
     // Error line + primary Save
     var errBox = el("p", "rf-error", "");
+    errBox.setAttribute("role", "alert");
     body.appendChild(errBox);
     var save = el("button", "cook-start rf-save", "Save recipe");
     save.type = "button";
     body.appendChild(save);
 
     ov.appendChild(body);
+
+    // The error line sits at the foot of a long form, so the header Save
+    // left it ~800px off screen and the tap looked dead (live QA 2026-W50).
+    // A message with no field to focus scrolls itself into view.
+    function showError(msg) {
+      errBox.textContent = msg;
+      if (errBox.scrollIntoView) errBox.scrollIntoView({ block: "center" });
+    }
 
     function doSave() {
       errBox.textContent = "";
@@ -320,12 +329,12 @@
       var ings = Array.prototype.map.call(ingWrap.children, function (r) {
         return r._read ? r._read() : null;
       }).filter(function (x) { return x && x.item.trim(); });
-      if (!ings.length) { errBox.textContent = "Add at least one ingredient."; return; }
+      if (!ings.length) { showError("Add at least one ingredient."); return; }
 
       var steps = Array.prototype.map.call(stepWrap.children, function (r) {
         return r._read ? r._read() : null;
       }).filter(function (x) { return x && x.detail.trim(); });
-      if (!steps.length) { errBox.textContent = "Add at least one step (with instructions)."; return; }
+      if (!steps.length) { showError("Add at least one step (with instructions)."); return; }
 
       var result = window.MCUser.add({
         title: title,
@@ -351,7 +360,7 @@
         // session (MCUser.add still merges it into window.RECIPES) but
         // won't survive a refresh. Say so and leave the form open rather
         // than closing on what looks like a successful save.
-        errBox.textContent = "Storage is full — this recipe won't be saved after you close the app. Free up space (Backup & Restore → remove some cook-log photos) and try again.";
+        showError("Storage is full — this recipe won't be saved after you close the app. Free up space (Backup & Restore → remove some cook-log photos) and try again.");
         return;
       }
 
