@@ -780,6 +780,43 @@ const ok = (n, c) => { console.log((c ? 'PASS ' : 'FAIL ') + n); if (!c) fails++
     await fctx.close();
   }
 
+  // ── Add Recipe: a validation error is on screen where Save was tapped ──
+  // Live QA 2026-W49/W50: the header Save with no ingredient (or no step)
+  // wrote its message into .rf-error at the foot of the form, ~800px below
+  // the viewport at 390x844, and moved nothing, so the tap looked dead.
+  for (const [vw, vh] of [[390, 844], [320, 568]]) {
+    const rctx = await browser.newContext({ viewport: { width: vw, height: vh }, hasTouch: true, isMobile: true });
+    const rp = await rctx.newPage();
+    await rp.addInitScript(() => { try { localStorage.setItem('mc-cookbook:tourSeen', '1'); } catch (e) {} });
+    await rp.goto(B + '/index.html', { waitUntil: 'networkidle' });
+    await rp.locator('.home-mod', { hasText: 'Add Recipe' }).tap();
+    await rp.waitForTimeout(200);
+    await rp.locator('.rf-chooser .home-mod', { hasText: 'Type it in' }).tap();
+    await rp.waitForTimeout(200);
+    await rp.locator('.recipe-form .rf-body input').first().fill('Smoke-Test Error Check');
+    await rp.selectOption('.recipe-form .rf-select', { index: 1 });
+    const errOnScreen = () => rp.evaluate(() => {
+      const e = document.querySelector('.recipe-form .rf-error');
+      const r = e.getBoundingClientRect();
+      return { text: e.textContent, seen: r.height > 0 && r.top >= 0 && r.bottom <= innerHeight };
+    });
+    await rp.locator('.recipe-form .rf-save-top').tap();
+    await rp.waitForTimeout(500);
+    const noIng = await errOnScreen();
+    ok('add recipe @' + vw + ': header Save with no ingredient shows its error on screen (' + noIng.text + ')',
+      /ingredient/i.test(noIng.text) && noIng.seen);
+    await rp.locator('.recipe-form .rf-body').evaluate(b => { b.scrollTop = 0; });
+    await rp.evaluate(() => window.scrollTo(0, 0));
+    await rp.locator('.recipe-form .rf-ing-item').first().fill('Black beans');
+    await rp.locator('.recipe-form .rf-save-top').tap();
+    await rp.waitForTimeout(500);
+    const noStep = await errOnScreen();
+    ok('add recipe @' + vw + ': header Save with no step shows its error on screen (' + noStep.text + ')',
+      /step/i.test(noStep.text) && noStep.seen);
+    ok('add recipe @' + vw + ': the form stays open after a refused save', await rp.locator('.recipe-form').count() === 1);
+    await rctx.close();
+  }
+
   // ── "Trained today" chip is readable in both themes ─────────────────────
   // Its pale violet text was a literal, so the light theme couldn't reach it.
   // Measured, not computed from CSS: the card behind it is a gradient over a
