@@ -1417,6 +1417,20 @@ const ok = (n, c) => { console.log((c ? 'PASS ' : 'FAIL ') + n); if (!c) fails++
     }
   }
 
+  // Device Check loads every module it lists (fleet audit C-CART-002: it
+  // loaded mc-grocery.js without mc-units.js and threw on load).
+  {
+    const ctx = await browser.newContext();
+    const dp = await ctx.newPage();
+    const errs = [];
+    dp.on('pageerror', (e) => errs.push(e.message));
+    await dp.goto(B + '/diagnostics.html', { waitUntil: 'networkidle' });
+    await dp.waitForTimeout(500);
+    const grocery = await dp.evaluate(() => !!window.MCGrocery);
+    ok('Device Check loads with no error' + (errs.length ? ' (' + errs[0] + ')' : ''), !errs.length && grocery);
+    await ctx.close();
+  }
+
   await browser.close();
   console.log(fails ? '\n' + fails + ' SMOKE FAILURES' : '\nsmoke: all checks passed');
   process.exit(fails ? 1 : 0);
