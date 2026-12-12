@@ -228,6 +228,7 @@ const PUBLIC_DNS = {
   ok('1m. out-of-range octet fails closed', P('999.1.1.1') === true);
   ok('1n. non-numeric fails closed', P('a.b.c.d') === true);
   ok('1o. empty string fails closed', P('') === true);
+  ok('1o2. 100.64.0.0/10 carrier-grade NAT is private', P('100.64.0.1') === true && P('100.127.255.254') === true && P('100.128.0.1') === false);
 
   const P6 = api.isPrivateIPv6;
   ok('1p. ::1 loopback is private', P6('::1') === true);
@@ -239,6 +240,21 @@ const PUBLIC_DNS = {
   ok('1t. ::ffff:127.0.0.1 is caught via the v4 table', P6('::ffff:127.0.0.1') === true);
   ok('1u. ::ffff:169.254.169.254 is caught too', P6('::ffff:169.254.169.254') === true);
   ok('1v. ::ffff: with a public v4 is allowed', P6('::ffff:93.184.216.34') === false);
+  // C-ENG-005: the live path hands isPrivateIPv6 URL.hostname, which keeps
+  // the brackets and has already rewritten a dotted v4 tail to hex. Every
+  // one of these was fetched before the parser rewrite.
+  const viaUrl = (u) => P6(new URL(u).hostname);
+  ok('1w. [::1] via URL.hostname is private', viaUrl('http://[::1]/') === true);
+  ok('1x. [::] via URL.hostname is private', viaUrl('http://[::]/') === true);
+  ok('1y. mapped loopback (hex after parsing) is private', viaUrl('http://[::ffff:127.0.0.1]/') === true);
+  ok('1z. mapped cloud metadata (hex after parsing) is private', viaUrl('http://[::ffff:169.254.169.254]/') === true);
+  ok('1aa. [fe80::1] via URL.hostname is private', viaUrl('http://[fe80::1]/') === true);
+  ok('1ab. [fd00::1] via URL.hostname is private', viaUrl('http://[fd00::1]/') === true);
+  ok('1ac. NAT64 of loopback is private', viaUrl('http://[64:ff9b::7f00:1]/') === true);
+  ok('1ad. multicast is private', viaUrl('http://[ff02::1]/') === true);
+  ok('1ae. a public v6 via URL.hostname is allowed', viaUrl('http://[2606:2800:220:1:248:1893:25c8:1946]/') === false);
+  ok('1af. mapped public v4 via URL.hostname is allowed', viaUrl('http://[::ffff:93.184.216.34]/') === false);
+  ok('1ag. garbage fails closed', P6('12345::zz') === true && P6('1::2::3') === true);
 }
 
 /* ── 2. validateUrl ─────────────────────────────────────────────────────── */

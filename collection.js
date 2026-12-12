@@ -156,7 +156,8 @@
 
   function pickCollection() {
     var id = new URLSearchParams(location.search).get("c");
-    return collections().filter(function (c) { return c.id === id; })[0] || collections()[0] || null;
+    // No fallback to another collection (fleet audit C-S3-006).
+    return collections().filter(function (c) { return c.id === id; })[0] || null;
   }
 
   // CI initiative 4: ranked, tokenized, bounded-fuzz search (mc-search.js),
@@ -273,7 +274,9 @@
 
     if (!c) {
       top.innerHTML = '<a class="col-back" href="index.html#recipes">‹ Recipes</a>' +
-        '<h1 class="col-title">Collection not found</h1>';
+        '<h1 class="col-title">Collection not found</h1>' +
+        '<p class="col-sub">The link may be out of date. <a href="index.html#recipes">Browse all recipes</a></p>';
+      document.title = "Collection not found";
       return;
     }
 

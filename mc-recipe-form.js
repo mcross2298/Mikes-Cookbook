@@ -336,6 +336,16 @@
       }).filter(function (x) { return x && x.detail.trim(); });
       if (!steps.length) { showError("Add at least one step (with instructions)."); return; }
 
+      // Fleet audit C-TAP-002: a negative or zero "Makes" used to save a recipe
+      // whose 4-serving list was smaller than its 2-serving one.
+      var serv = Number(servInput.value);
+      if (!(serv >= 1 && serv <= 48 && Math.round(serv) === serv)) {
+        showError("Makes (servings) must be a whole number from 1 to 48."); servInput.focus(); return;
+      }
+      if (ings.some(function (x) { return /^\s*-/.test(x.quantity || ""); })) {
+        showError("Amounts can't be negative."); return;
+      }
+
       var result = window.MCUser.add({
         title: title,
         icon: iconInput.value,
