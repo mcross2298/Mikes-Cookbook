@@ -304,5 +304,23 @@ function findRow(item) {
   G.configure({ recipeById: function (id) { return RECIPES[id] || null; }, planMeals: function () { return PLAN; } });
 }
 
+/* ── Fleet audit C-ENG-006: a serving with no authored tier still shops ──── */
+{
+  const R9 = { s9: { recipe_id: 's9', native_serving: 2, ingredients_by_serving: {
+    serving_2: [{ item: 'Olive Oil', quantity: '2', unit: 'tbsp', category: 'Pantry' }],
+    serving_4: [{ item: 'Olive Oil', quantity: '4', unit: 'tbsp', category: 'Pantry' }] } } };
+  function oilAt(serving) {
+    G.configure({ recipeById: id => R9[id] || null, planMeals: () => [{ uid: 'z', id: 's9', serving: serving }] });
+    const rows = G.buildGrocery().reduce((a, g) => a.concat(g.rows), []);
+    return rows.filter(r => r.item === 'Olive Oil')[0] || null;
+  }
+  const at3 = oilAt(3), at118 = oilAt(1.18), at4 = oilAt(4);
+  ok('C-ENG-006a. serving 3 (no tier) still lists the ingredient', !!at3);
+  approx('C-ENG-006b. ...scaled from the native tier (2 tbsp x 3/2 = 9 tsp)', at3 && at3.need && at3.need.qty, 9);
+  ok('C-ENG-006c. a fractional macro-fit serving (1.18) still lists it', !!at118);
+  approx('C-ENG-006d. an authored tier is used as written (4 tbsp = 12 tsp)', at4 && at4.need && at4.need.qty, 12);
+  G.configure({ recipeById: function (id) { return RECIPES[id] || null; }, planMeals: function () { return PLAN; } });
+}
+
 console.log(`test-mc-grocery: ${pass} passed, ${fail} failed`);
 if (fail > 0) process.exit(1);

@@ -191,5 +191,48 @@ ok('isOwnKey: unrelated keys are NOT ours', !X.isOwnKey('unrelated_key'));
     Array.isArray(restored) && restored.length === 2 && restored[0] === 'a');
 }
 
+// ---- fleet audit C-DATA-001: a restore that runs out of space changes nothing
+{
+  // Quota counted in characters across every key, like a real origin.
+  function quotaStore(seed, limit) {
+    const st = memStore(seed);
+    const set = st.setItem.bind(st);
+    st.setItem = (k, v) => {
+      const used = Object.keys(st._raw).reduce((a, x) => a + (x === k ? 0 : x.length + st._raw[x].length), 0);
+      if (used + k.length + String(v).length > limit) { const e = new Error('QuotaExceededError'); e.name = 'QuotaExceededError'; throw e; }
+      set(k, v);
+    };
+    return st;
+  }
+  const big = 'x'.repeat(4000);
+  const seed = { 'mc-cookbook:userrecipes': JSON.stringify([{ recipe_id: 'mine', t: big }]), 'mc-cookbook:cooked': '{"a":[1]}',
+                 'mc_macros_v1': '{"goal":1}', 'mc-cookbook:favorites': '["a"]', 'mc_workout_log_v1': 'y'.repeat(3000) };
+  const sorted = (o) => JSON.stringify(Object.keys(o).sort().map((k) => [k, o[k]]));
+  const before = sorted(seed);
+  // A backup bigger than the room left even after clearing the cookbook's keys.
+  const file = { app: 'mikes-cookbook', version: 2, data: { 'mc-cookbook:favorites': '["b"]', 'mc-cookbook:userrecipes': JSON.stringify([{ recipe_id: 'old', t: 'z'.repeat(9000) }]) } };
+  const dest = quotaStore(seed, 12000);
+  const res = X.restorePayload(file, dest);
+  ok('C-DATA-001: a restore that cannot fit reports failure', res.ok === false && /Nothing was changed/.test(res.message));
+  ok('C-DATA-001: ...and leaves every key exactly as it was', sorted(dest._raw) === before);
+  // One that fits only once the device's own keys are cleared still succeeds.
+  const fits = { app: 'mikes-cookbook', version: 2, data: { 'mc-cookbook:favorites': '["b"]', 'mc-cookbook:userrecipes': JSON.stringify([{ recipe_id: 'old', t: 'z'.repeat(6000) }]) } };
+  const dest2 = quotaStore(seed, 12000);
+  const res2 = X.restorePayload(fits, dest2);
+  ok('C-DATA-001: a backup that fits after clearing is restored', res2.ok === true && /"old"/.test(dest2.getItem('mc-cookbook:userrecipes')) && dest2.getItem('mc-cookbook:cooked') === null);
+  ok('C-DATA-001: the other app\'s key is never touched', dest2.getItem('mc_workout_log_v1') === 'y'.repeat(3000));
+}
+
+// ---- fleet audit C-TAP-003: the confirm names what changes
+{
+  const dev = memStore({ 'mc-cookbook:favorites': '["a","b","c","d"]', 'mc-cookbook:userrecipes': '[{"recipe_id":"r"}]',
+                         'mc-cookbook:mealplan': '{"meals":[{"uid":1}]}', 'mc_macros_v1': '{}' });
+  const file = { app: 'mikes-cookbook', version: 2, exportedAt: '2026-11-01T12:00:00Z', data: { 'mc-cookbook:favorites': '["a"]' } };
+  const text = X.summarize(file, dev);
+  ok('C-TAP-003: summary counts favorites now and in the file', /Favorites: 4 now → 1 from the backup/.test(text));
+  ok('C-TAP-003: summary says own recipes and meals go to 0', /Your recipes: 1 now → 0/.test(text) && /Planned meals: 1 now → 0/.test(text));
+  ok('C-TAP-003: summary says the tracker is removed', /Macro tracker: on this device → removed/.test(text));
+}
+
 if (fail) { console.error(`\ntest-mc-export: ${pass} passed, ${fail} FAILED`); process.exit(1); }
 console.log(`test-mc-export: all ${pass} assertions passed`);

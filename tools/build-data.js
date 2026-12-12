@@ -69,7 +69,10 @@ function loadSource() {
     console.error('::error::recipes-data.js did not define window.RECIPES and window.COLLECTIONS');
     process.exit(1);
   }
-  return { RECIPES: R, COLLECTIONS: C };
+  // Fleet audit C-CART-001: Mike's Favorites ships in the index too. No page
+  // loads recipes-data.js, so a list left there never reached the app.
+  const M = Array.isArray(sandbox.window.MIKES_FAVORITES) ? sandbox.window.MIKES_FAVORITES : [];
+  return { RECIPES: R, COLLECTIONS: C, MIKES_FAVORITES: M };
 }
 
 // djb2. Any stable hash works; this one is short, has no dependencies, and
@@ -100,7 +103,7 @@ const BANNER = (name) =>
 
 /* ── generate ───────────────────────────────────────────────────────────── */
 function generate() {
-  const { RECIPES, COLLECTIONS } = loadSource();
+  const { RECIPES, COLLECTIONS, MIKES_FAVORITES } = loadSource();
   const files = {};
 
   const index = RECIPES.map((r) => {
@@ -113,7 +116,8 @@ function generate() {
     BANNER('recipes-index.js') +
     'window.RECIPES_INDEX = ' + JSON.stringify(index) + ';\n' +
     'window.COLLECTIONS = ' + JSON.stringify(COLLECTIONS) + ';\n' +
-    'window.RECIPES_SHARDS = ' + SHARDS + ';\n';
+    'window.RECIPES_SHARDS = ' + SHARDS + ';\n' +
+    'window.MIKES_FAVORITES = ' + JSON.stringify(MIKES_FAVORITES) + ';\n';
 
   const buckets = Array.from({ length: SHARDS }, () => ({}));
   RECIPES.forEach((r) => { buckets[shardOf(r.recipe_id)][r.recipe_id] = pick(r, DETAIL_FIELDS); });

@@ -478,8 +478,14 @@
      users who never open the recipe detail page. */
   var COOKED_KEY = "mc-cookbook:cooked";
   function loadCookedMap() {
-    try { var o = JSON.parse(localStorage.getItem(COOKED_KEY) || "{}"); return (o && typeof o === "object" && !Array.isArray(o)) ? o : {}; }
-    catch (e) { return {}; }
+    try {
+      var o = JSON.parse(localStorage.getItem(COOKED_KEY) || "{}");
+      if (!o || typeof o !== "object" || Array.isArray(o)) return {};
+      // Fleet audit C-DATA-004: every reader does (map[id] || []).forEach, so
+      // a recipe whose log isn't a list (a synced wrong shape) stopped Home.
+      Object.keys(o).forEach(function (id) { if (!Array.isArray(o[id])) delete o[id]; });
+      return o;
+    } catch (e) { return {}; }
   }
   function saveCookedMap(map) {
     writeStore(COOKED_KEY, JSON.stringify(map));
@@ -1640,8 +1646,8 @@
      format for the whole app. Kept as local functions so the card below reads
      the same as before, and so the Home card can keep its confirm() step —
      its copy promises a replace, and a cook tapping Import on the hub deserves
-     the chance to back out. The account sheet's own Import calls MCExport
-     directly without one; that asymmetry is deliberate, not drift. */
+     the chance to back out. The account sheet's Import asks the same question
+     inside MCExport.importJSON() (fleet audit C-TAP-003). */
   function backupUnavailable(done) {
     if (window.MCExport) return false;
     if (done) done(false, "Backup isn't available right now — try reloading the app.");
@@ -1669,10 +1675,13 @@
       // be rejected never reaches the confirm prompt.
       var check = MCExport.restorePayload(parsed, memStore());
       if (!check.ok) { done(false, check.message); return; }
-      if (!window.confirm("This replaces your current saved data with the backup. Continue?")) {
+      var ask = MCExport.summarize ? MCExport.summarize(parsed, localStorage)
+        : "This replaces your current saved data with the backup. Continue?";
+      if (!window.confirm(ask)) {
         done(false, null);                    // cancelled — no-op, not an error
         return;
       }
+      try { MCExport.exportJSON(); } catch (e) {}   // C-TAP-003: a copy to undo with
       var res = MCExport.restorePayload(parsed, localStorage);
       done(res.ok, res.ok ? null : res.message);
     };

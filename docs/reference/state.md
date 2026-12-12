@@ -26,6 +26,15 @@ JSON-serialize directly — this was a real bug; keep the pattern).
   `mc-sync.js`'s `reconcileSetStores()` subtracts it from the three unions
   after every pull, before `push()`, so the removal travels outward instead of
   only being applied locally. Entries past 90 days are pruned.
+  **Fleet audit C-S3-002 (2026-12-12)** adds five record kinds to the same log:
+  `meal` (`:mealplan` meals by `uid`), `cus` (`:mealplan:custom` by `uid`),
+  `urc` (`:userrecipes` by `recipe_id`), `his` (`:mealplan:history` by
+  `savedAt`) and `ck` (`:cooked`, `<recipe_id>|<at>`). These are written by
+  `mc-sync.js` itself at push time (`noteRecordRemovals()`), comparing the
+  server's last copy with this device's, so every screen that edits those
+  stores is covered; `reconcileRecordStores()` applies them after each pull.
+  An edit to a recipe that keeps its `recipe_id` still does not converge
+  (`arrayByRecipeId` keeps the first copy); that is not a removal.
 - `mc-cookbook-consume-marks` — `{ "<consumed key>": "<hash>" }`, device-local,
   never synced and outside the `mc-cookbook:` prefix so no backup carries it
   (fleet audit FLEET-F2-001). `mc-sync.js` pulls `mc_workout_log_v1` and

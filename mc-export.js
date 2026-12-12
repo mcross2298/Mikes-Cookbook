@@ -75,6 +75,7 @@
       buildPayload:   function () { return buildPayload.apply(null, arguments); },
       restorePayload: function () { return restorePayload.apply(null, arguments); },
       isOwnKey:       function () { return isOwnKey.apply(null, arguments); },
+      summarize:      function () { return summarize.apply(null, arguments); },
       FORMAT: FORMAT
     };
   }
@@ -166,20 +167,75 @@
     }
 
     // A v2 file is a complete picture of this app's storage, so restoring one
-    // is a true replace: clear our keys first, then write. Older files are
-    // partial by construction (v1 predates the tracker being included), so they
-    // only overwrite the keys they actually carry — clearing everything for a
-    // v1 file would wipe a tracker that file has no way to restore.
-    try {
-      if (version >= FORMAT) {
-        ownKeys(store).forEach(function (k) { store.removeItem(k); });
-      }
+    // is a true replace: keys the file does not carry are removed. Older files
+    // are partial by construction (v1 predates the tracker being included), so
+    // they only overwrite the keys they actually carry — clearing everything
+    // for a v1 file would wipe a tracker that file has no way to restore.
+    //
+    // Fleet audit C-DATA-001: all or nothing. The device's own keys are kept
+    // in memory first; if any write fails (storage full — this origin's quota
+    // is shared with MC Training), the device is put back exactly as it was.
+    // The old order (remove everything, then write) lost the cook's recipes,
+    // cook log and tracker whenever storage filled half-way.
+    var before = {};
+    ownKeys(store).forEach(function (k) { before[k] = store.getItem(k); });
+    var drop = version >= FORMAT
+      ? Object.keys(before).filter(function (k) { return keys.indexOf(k) < 0; })
+      : [];
+    function writeAll() {
       keys.forEach(function (k) { store.setItem(k, rawValueFor(data[k], versioned)); });
+      drop.forEach(function (k) { store.removeItem(k); });
+    }
+    function rollback() {
+      ownKeys(store).forEach(function (k) { try { store.removeItem(k); } catch (e) {} });
+      Object.keys(before).forEach(function (k) { try { store.setItem(k, before[k]); } catch (e) {} });
+    }
+    try {
+      writeAll();
     } catch (e) {
-      return { ok: false, restored: 0,
-               message: "Couldn't restore — your device storage may be full." };
+      // Overwriting in place may not fit where clearing first would; try that
+      // once more from a clean slate, still with the snapshot to fall back on.
+      try {
+        rollback();
+        drop.forEach(function (k) { store.removeItem(k); });
+        keys.forEach(function (k) { store.removeItem(k); });
+        writeAll();
+      } catch (e2) {
+        rollback();
+        return { ok: false, restored: 0,
+                 message: "Couldn't restore — your device storage is full. Nothing was changed." };
+      }
     }
     return { ok: true, restored: keys.length, message: null };
+  }
+
+  // Fleet audit C-TAP-003: what a restore would do, in the cook's words, for
+  // the confirm step. Counts come from the raw values, never trusted shapes.
+  function countIn(raw, pick) {
+    try { var v = JSON.parse(raw); return pick(v) || 0; } catch (e) { return 0; }
+  }
+  function tally(get) {
+    return {
+      favorites: countIn(get('mc-cookbook:favorites'), function (v) { return Array.isArray(v) ? v.length : 0; }),
+      recipes:   countIn(get('mc-cookbook:userrecipes'), function (v) { return Array.isArray(v) ? v.length : 0; }),
+      meals:     countIn(get('mc-cookbook:mealplan'), function (v) { return v && Array.isArray(v.meals) ? v.meals.length : 0; }),
+      tracker:   get('mc_macros_v1') != null
+    };
+  }
+  function summarize(payload, store) {
+    var data = (payload && payload.data) || {};
+    var versioned = (typeof payload.version === 'number' ? payload.version : 0) >= 1;
+    var file = tally(function (k) { return data[k] == null ? null : rawValueFor(data[k], versioned); });
+    var here = tally(function (k) { return store.getItem(k); });
+    var when = payload.exportedAt && !isNaN(Date.parse(payload.exportedAt))
+      ? new Date(payload.exportedAt).toLocaleDateString() : 'an unknown date';
+    function line(label, a, b) { return label + ': ' + b + ' now → ' + a + ' from the backup'; }
+    return 'Restore the backup from ' + when + '?\n\n' +
+      line('Favorites', file.favorites, here.favorites) + '\n' +
+      line('Your recipes', file.recipes, here.recipes) + '\n' +
+      line('Planned meals', file.meals, here.meals) + '\n' +
+      'Macro tracker: ' + (here.tracker ? 'on this device' : 'none') + ' → ' + (file.tracker ? 'from the backup' : (payload.version >= FORMAT ? 'removed' : 'kept')) + '\n\n' +
+      "A copy of what's on this device downloads first, so you can undo this.";
   }
 
   // Reads the file, then applies it. Resolves with restorePayload's result on
@@ -193,6 +249,12 @@
         var payload;
         try { payload = JSON.parse(reader.result); }
         catch (e) { reject(new Error("That file isn't valid JSON.")); return; }
+        // Validate against a throwaway store first, so a bad file never
+        // reaches the question; then ask; then keep a copy of the device.
+        var dry = restorePayload(payload, memStore());
+        if (!dry.ok) { reject(new Error(dry.message)); return; }
+        if (!window.confirm(summarize(payload, localStorage))) { resolve({ ok: false, cancelled: true }); return; }
+        try { exportJSON(); } catch (e) {}
         var res = restorePayload(payload, localStorage);
         if (!res.ok) { reject(new Error(res.message)); return; }
         // Re-audit gap #04: an OLD backup (made before mc-photos.js shipped)
@@ -210,8 +272,20 @@
     });
   }
 
+  function memStore() {
+    var m = {};
+    return {
+      get length() { return Object.keys(m).length; },
+      key: function (i) { return Object.keys(m)[i]; },
+      getItem: function (k) { return Object.prototype.hasOwnProperty.call(m, k) ? m[k] : null; },
+      setItem: function (k, v) { m[k] = String(v); },
+      removeItem: function (k) { delete m[k]; }
+    };
+  }
+
   window.MCExport = {
     exportJSON: exportJSON,
+    summarize: summarize,
     importJSON: importJSON,
     buildPayload: buildPayload,
     restorePayload: restorePayload,

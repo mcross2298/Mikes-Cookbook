@@ -39,7 +39,11 @@
   function load() {
     try {
       var arr = JSON.parse(localStorage.getItem(KEY) || "[]");
-      return Array.isArray(arr) ? arr : [];
+      // Fleet audit C-DATA-004: one null or scalar entry (a synced wrong
+      // shape) used to blank every screen. Keep only real recipes.
+      return Array.isArray(arr) ? arr.filter(function (r) {
+        return r && typeof r === "object" && typeof r.recipe_id === "string" && r.recipe_id;
+      }) : [];
     } catch (e) { return []; }
   }
   function persist(arr) {
