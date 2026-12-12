@@ -26,6 +26,14 @@ JSON-serialize directly — this was a real bug; keep the pattern).
   `mc-sync.js`'s `reconcileSetStores()` subtracts it from the three unions
   after every pull, before `push()`, so the removal travels outward instead of
   only being applied locally. Entries past 90 days are pruned.
+- `mc-cookbook-consume-marks` — `{ "<consumed key>": "<hash>" }`, device-local,
+  never synced and outside the `mc-cookbook:` prefix so no backup carries it
+  (fleet audit FLEET-F2-001). `mc-sync.js` pulls `mc_workout_log_v1` and
+  `mc_activity` read-only from MC Training, which runs on the same origin and
+  so writes the very same keys. A pull writes one only when it is absent, or
+  when it still holds exactly what this app's last pull wrote (this hash).
+  Otherwise MC Training wrote it after us, and it is left alone: overwriting it
+  lost workouts that MC Training had not pushed yet.
 - `mc-cookbook:pantryqty` — `{ [pantryKey]: {qty, unit, ts} }`, an optional
   quantity per staple (roadmap: "Real Pantry Inventory"). A separate, sparse
   companion to `:pantry` above, not a change to that store's shape — a

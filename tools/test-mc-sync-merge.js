@@ -372,6 +372,30 @@ ok('module.exports captured all 9 merge fns', !!(M && M.mergeMacros && M.mergeAr
      'must not overwrite the remote merge that failed to apply on this device',
     !pushedOps.some((op) => op.store_key === 'mc-cookbook:pantry'));
 
+  // ---- Fleet audit FLEET-F2-001: shared origin ----
+  {
+    const serverLog = [{ id: 'w-old', date: '2026-12-01' }];
+    const localLog = JSON.stringify([{ id: 'w-new', date: '2026-12-11' }, { id: 'w-old', date: '2026-12-01' }]);
+    const rows = [{ store_key: 'mc_workout_log_v1', data: serverLog }];
+    let r = await loadSyncCycle(rows, [], { 'mc_workout_log_v1': localLog, 'mc_setlog_v1': '{}' });
+    ok('F2-001: a consumer pull never overwrites MC Training\'s unsynced workout log on the shared origin',
+      r.store['mc_workout_log_v1'] === localLog, r.store['mc_workout_log_v1']);
+    r = await loadSyncCycle(rows, [], {});
+    ok('F2-001: with nothing local the consumer pull fills the key',
+      JSON.parse(r.store['mc_workout_log_v1'] || 'null')[0].id === 'w-old', r.store['mc_workout_log_v1']);
+    ok('F2-001: the consumer mark lives outside the backed-up mc-cookbook: prefix',
+      r.store['mc-cookbook-consume-marks'] != null);
+    const mark = r.store['mc-cookbook-consume-marks'];
+    const rows2 = [{ store_key: 'mc_workout_log_v1', data: [{ id: 'w-2', date: '2026-12-12' }] }];
+    r = await loadSyncCycle(rows2, [], { 'mc_workout_log_v1': JSON.stringify(serverLog), 'mc-cookbook-consume-marks': mark, 'mc_setlog_v1': '{}' });
+    ok('F2-001: a value the consumer itself wrote last time is refreshed',
+      JSON.parse(r.store['mc_workout_log_v1'])[0].id === 'w-2', r.store['mc_workout_log_v1']);
+    ok('F2-001: consumeWriteAllowed truth table',
+      M.consumeWriteAllowed(null, undefined, true) && !M.consumeWriteAllowed('x', undefined, true) &&
+      M.consumeWriteAllowed('x', undefined, false) && M.consumeWriteAllowed('x', M.hashStr('x'), true) &&
+      !M.consumeWriteAllowed('y', M.hashStr('x'), true));
+  }
+
   if (fail) { console.error(`\ntest-mc-sync-merge: ${pass} passed, ${fail} FAILED`); process.exit(1); }
   console.log(`test-mc-sync-merge: all ${pass} assertions passed`);
 })();
