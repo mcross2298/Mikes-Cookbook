@@ -259,12 +259,27 @@
     return /^[a-z ]*[a-eg-rtuvwz]$/i.test(one) && !isDiscreteUnit(one) &&
       MCUnits.normalizeUnit(one + "s") === bk.countUnit ? one + "s" : one;
   }
+  function servingTier(r, serving) {
+    var by = r.ingredients_by_serving || {};
+    var authored = by["serving_" + serving];
+    if (authored) return { list: authored, factor: 1 };
+    var base = r.native_serving || (r.scaling_options && r.scaling_options[0]) || 2;
+    var list = by["serving_" + base];
+    if (!list) { var k = Object.keys(by)[0]; list = k ? by[k] : []; base = k ? (parseFloat(k.slice(8)) || base) : base; }
+    var s = Number(serving);
+    return { list: list || [], factor: s > 0 ? s / base : 1 };
+  }
   function buildGrocery() {
     var items = {}, order = [];
     planMeals().forEach(function (meal) {
       var r = recipeById(meal.id);
       if (!r) return;
-      var list = (r.ingredients_by_serving && r.ingredients_by_serving["serving_" + meal.serving]) || [];
+      // Fleet audit C-ENG-006: a meal planned at a count with no authored
+      // tier (the recipe page's stepper, or the macro-fit chip's 1.18) read
+      // an empty list. Scale the native tier instead, as cookbook.js's
+      // ingredientsFor() does on the recipe page.
+      var tier = servingTier(r, meal.serving);
+      var list = tier.list, factor = tier.factor;
       list.forEach(function (ing) {
         var item = (ing.item || "").trim();
         if (!item) return;
@@ -284,6 +299,7 @@
         if (it.mealUids.indexOf(meal.uid) < 0) it.mealUids.push(meal.uid);
 
         var num = parseQty(ing.quantity);
+        if (num != null && factor !== 1) num = num * factor;
         unit = aliasCountUnit(item, unit, num);
         var res = MCUnits.resolveUnit(mergeName, unit, num);
         var bkey = res.kind === "conv" ? ("cls:" + res.cls)
@@ -482,6 +498,7 @@
     mergeIngredientKeys: mergeIngredientKeys,
     // exposed for tests / future callers, not currently used outside
     parseQty: parseQty,
+    servingTier: servingTier,
     prettyQty: prettyQty,
     prettyMeasure: prettyMeasure,
     purchaseUnitFor: purchaseUnitFor

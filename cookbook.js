@@ -337,7 +337,12 @@
   var PHOTO_QUALITY = 0.7;     // JPEG quality
 
   function loadCooked() {
-    try { var o = JSON.parse(localStorage.getItem(COOKED_KEY) || "{}"); return (o && typeof o === "object" && !Array.isArray(o)) ? o : {}; }
+    try {
+      var o = JSON.parse(localStorage.getItem(COOKED_KEY) || "{}");
+      if (!o || typeof o !== "object" || Array.isArray(o)) return {};
+      Object.keys(o).forEach(function (id) { if (!Array.isArray(o[id])) delete o[id]; });   // fleet audit C-DATA-004
+      return o;
+    }
     catch (e) { return {}; }
   }
   function saveCooked(map) {

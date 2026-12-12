@@ -1385,6 +1385,27 @@ const ok = (n, c) => { console.log((c ? 'PASS ' : 'FAIL ') + n); if (!c) fails++
     await wkCtx.close();
   }
 
+  // Fleet audit C-DATA-004: one malformed entry in a stored list (a synced
+  // wrong shape) used to blank Home, the Planner and the Tracker.
+  {
+    const shapes = {
+      'a null in your recipes': { 'mc-cookbook:userrecipes': JSON.stringify([null, 1, 'x', {}]) },
+      'a cook log that is not a list': { 'mc-cookbook:cooked': JSON.stringify({ a: 'x', b: { at: 1 }, c: null }) },
+      'a null workout from MC Training': { 'mc_workout_log_v1': JSON.stringify([null, { id: 'w1', ts: 1, sets: [] }]) },
+    };
+    for (const [label, seed] of Object.entries(shapes)) {
+      const ctx = await browser.newContext();
+      await ctx.addInitScript((sd) => { for (const k in sd) localStorage.setItem(k, sd[k]); localStorage.setItem('mc-cookbook:tourSeen', '1'); }, seed);
+      const bp = await ctx.newPage();
+      const errs = [];
+      bp.on('pageerror', (e) => errs.push(e.message));
+      await bp.goto(B + '/index.html', { waitUntil: 'networkidle' });
+      const homeLen = await bp.evaluate(() => (document.querySelector('#screen-home') || {}).innerText.length || 0);
+      ok('bad store (' + label + '): Home renders with no error (' + homeLen + ' chars' + (errs.length ? ', ' + errs[0] : '') + ')', homeLen > 500 && !errs.length);
+      await ctx.close();
+    }
+  }
+
   await browser.close();
   console.log(fails ? '\n' + fails + ' SMOKE FAILURES' : '\nsmoke: all checks passed');
   process.exit(fails ? 1 : 0);

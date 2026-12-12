@@ -44,7 +44,10 @@ function loadFetchHandler(fetchImpl, store) {
         },
         caches: {
             open: async () => ({ put: async (req, resp) => { store.set(key(req), resp); } }),
-            match: async req => store.get(key(req)),
+            match: async (req, opts) => {
+                if (opts && opts.ignoreSearch) { const k = key(req).split('?')[0]; for (const [sk, v] of store) if (sk.split('?')[0] === k) return v; return undefined; }
+                return store.get(key(req));
+            },
             keys: async () => [], delete: async () => true,
         },
         fetch: fetchImpl,
@@ -106,6 +109,16 @@ const netResp = tag => ({ status: 200, tag, clone() { return this; } });
         let threw = false;
         try { if (ev._wait) await ev._wait; } catch (e) { threw = true; }
         assert(!threw, '4: failed revalidation does not reject');
+    }
+
+    // 7. Fleet audit C-PLAT-001: offline, a recipe never opened before is
+    // served by the precached recipe.html (it reads ?id= at runtime), not Home.
+    {
+        const store = new Map([[ORIGIN + '/recipe.html', { tag: 'RECIPE' }], ['./index.html', { tag: 'SHELL' }]]);
+        const fn = loadFetchHandler(async () => { throw new Error('offline'); }, store);
+        const ev = navEvent('/recipe.html?id=pumpkin-cheesecake-delight'); fn(ev);
+        const r = await ev._resp;
+        assert(r && r.tag === 'RECIPE', '7: an unvisited recipe.html?id= offline serves recipe.html, not the Home shell');
     }
 
     // 5. cross-origin GET is never handled by this SW at all (A1) — no

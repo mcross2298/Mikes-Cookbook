@@ -43,6 +43,11 @@
       mergeReplaceByTs: function () { return mergeReplaceByTs.apply(null, arguments); },
       mergeMapByTs: function () { return mergeMapByTs.apply(null, arguments); },
       reconcileSetStores: function () { return reconcileSetStores.apply(null, arguments); },
+      // Fleet audit C-S3-002
+      RECORD_KINDS: RECORD_KINDS_FN(),
+      recordIds: function () { return recordIds.apply(null, arguments); },
+      inferRemovals: function () { return inferRemovals.apply(null, arguments); },
+      applyRecordRemovals: function () { return applyRecordRemovals.apply(null, arguments); },
       // Fleet audit FLEET-F2-001
       consumeWriteAllowed: function () { return consumeWriteAllowed.apply(null, arguments); },
       hashStr: function () { return hashStr.apply(null, arguments); },
@@ -223,7 +228,10 @@
     remote = Array.isArray(remote) ? remote : [];
     var seen = {}, out = [];
     local.concat(remote).forEach(function (e) {
-      var id = e && e[field];
+      // Fleet audit C-DATA-004: a null or scalar entry is dropped, never
+      // carried into the merged store where every reader would trip on it.
+      if (!e || typeof e !== 'object') return;
+      var id = e[field];
       if (id == null) { out.push(e); return; }
       if (!seen[id]) { seen[id] = 1; out.push(e); }
     });
@@ -304,8 +312,8 @@
     for (id in local) ids[id] = 1;
     for (id in remote) ids[id] = 1;
     for (id in ids) {
-      var l = (local[id] || []).map(normalizeCookedEntry);
-      var r = (remote[id] || []).map(normalizeCookedEntry);
+      var l = (Array.isArray(local[id]) ? local[id] : []).map(normalizeCookedEntry);
+      var r = (Array.isArray(remote[id]) ? remote[id] : []).map(normalizeCookedEntry);
       out[id] = mergeArrayByField(l, r, 'at');
     }
     return out;
@@ -419,8 +427,123 @@
         // reconciled array is what this device uploads next, so the removal
         // travels outward instead of only being applied locally.
         if (reconcileSetStores()) pulledChange = true;
+        if (reconcileRecordStores()) pulledChange = true;
         status.lastPull = Date.now();
       });
+  }
+
+  // ---- removals for the record stores (fleet audit C-S3-002) ----------------
+  // The meal plan, custom shopping items, your recipes, saved weeks and the
+  // cook log merge as unions, so an entry deleted on one device came back from
+  // any other that still held it ("Plan my week" doubled the week on both).
+  // Each removal is now a { on:0, ts } entry in mc-cookbook:setlog — the same
+  // last-write-wins register mc-setlog.js keeps for the three set stores —
+  // keyed "<kind>:<id>". It is written HERE, at push time, by comparing what
+  // the server last held (snapshot) with what this device now holds, so every
+  // screen that edits these stores is covered without a hook of its own.
+  // A hoisted function, so the Node export above can read it.
+  function RECORD_KINDS_FN() {
+    return {
+      meal: { store: 'mc-cookbook:mealplan',         list: function (v) { return v && Array.isArray(v.meals) ? v.meals : null; }, field: 'uid',
+              put: function (v, arr) { var o = {}; for (var k in v) o[k] = v[k]; o.meals = arr; return o; } },
+      cus:  { store: 'mc-cookbook:mealplan:custom',  field: 'uid' },
+      urc:  { store: 'mc-cookbook:userrecipes',      field: 'recipe_id' },
+      his:  { store: 'mc-cookbook:mealplan:history', field: 'savedAt' },
+      ck:   { store: 'mc-cookbook:cooked', cooked: true }
+    };
+  }
+  var RECORD_KINDS = RECORD_KINDS_FN();
+  // The ids a store value holds, as strings.
+  function recordIds(kind, v) {
+    var K = RECORD_KINDS_FN()[kind], out = [];
+    if (K.cooked) {
+      if (!v || typeof v !== 'object' || Array.isArray(v)) return out;
+      Object.keys(v).forEach(function (rid) {
+        (Array.isArray(v[rid]) ? v[rid] : []).forEach(function (e) {
+          var at = typeof e === 'string' ? e : (e && e.at);
+          if (at) out.push(rid + '|' + at);
+        });
+      });
+      return out;
+    }
+    var arr = K.list ? K.list(v) : (Array.isArray(v) ? v : null);
+    (arr || []).forEach(function (e) { if (e && e[K.field] != null) out.push(String(e[K.field])); });
+    return out;
+  }
+  // Log edits for one store: an id the server held that this device no
+  // longer has was removed here; an id this device holds that the log says
+  // is off was added back here (the removal had been applied at the last
+  // pull, so it can only be here again by a new edit).
+  function inferRemovals(kind, prevVal, curVal, log, now) {
+    var edits = {}, cur = {}, i, ids;
+    ids = recordIds(kind, curVal);
+    for (i = 0; i < ids.length; i++) cur[ids[i]] = 1;
+    recordIds(kind, prevVal).forEach(function (id) {
+      var k = kind + ':' + id, e = log && log[k];
+      if (!cur[id] && !(e && e.on === 0)) edits[k] = { on: 0, ts: now };
+    });
+    ids.forEach(function (id) {
+      var k = kind + ':' + id, e = log && log[k];
+      if (e && e.on === 0) edits[k] = { on: 1, ts: now };
+    });
+    return edits;
+  }
+  // The store value with every entry the log says is off taken out. Returns
+  // the same object when nothing is removed.
+  function applyRecordRemovals(log, kind, v) {
+    var K = RECORD_KINDS_FN()[kind];
+    function off(id) { var e = log && log[kind + ':' + id]; return !!(e && e.on === 0); }
+    if (K.cooked) {
+      if (!v || typeof v !== 'object' || Array.isArray(v)) return v;
+      var changed = false, out = {};
+      Object.keys(v).forEach(function (rid) {
+        var list = Array.isArray(v[rid]) ? v[rid] : [];
+        var kept = list.filter(function (e) { var at = typeof e === 'string' ? e : (e && e.at); return !(at && off(rid + '|' + at)); });
+        if (kept.length !== list.length) changed = true;
+        out[rid] = kept;
+      });
+      return changed ? out : v;
+    }
+    var arr = K.list ? K.list(v) : (Array.isArray(v) ? v : null);
+    if (!arr) return v;
+    var kept2 = arr.filter(function (e) { return !(e && e[K.field] != null && off(String(e[K.field]))); });
+    if (kept2.length === arr.length) return v;
+    return K.put ? K.put(v, kept2) : kept2;
+  }
+  var SETLOG_KEY = 'mc-cookbook:setlog';
+  var RECORD_PRUNE_MS = 90 * 86400000;   // mc-setlog.js's PRUNE_DAYS
+  function noteRecordRemovals() {
+    var log = parse(readRaw(SETLOG_KEY));
+    if (!log || typeof log !== 'object' || Array.isArray(log)) log = {};
+    var now = Date.now(), all = {};
+    Object.keys(RECORD_KINDS).forEach(function (kind) {
+      var key = RECORD_KINDS[kind].store;
+      if (blocked[key] || snapshot[key] == null) return;   // nothing confirmed on the server yet
+      var cur = readRaw(key);
+      if (cur == null || cur === snapshot[key]) return;
+      var edits = inferRemovals(kind, parse(snapshot[key]), parse(cur), log, now);
+      for (var k in edits) all[k] = edits[k];
+    });
+    if (!Object.keys(all).length) return;
+    for (var k2 in all) log[k2] = all[k2];
+    var SL = typeof window !== 'undefined' && window.MCSetLog;
+    if (SL && SL.prune) log = SL.prune(log, now);
+    else for (var k3 in log) { if (!log[k3] || now - (log[k3].ts || 0) >= RECORD_PRUNE_MS) delete log[k3]; }
+    writeVal(SETLOG_KEY, log);
+  }
+  function reconcileRecordStores() {
+    var log = parse(readRaw(SETLOG_KEY));
+    if (!log || typeof log !== 'object') return false;
+    var changed = false;
+    Object.keys(RECORD_KINDS).forEach(function (kind) {
+      var key = RECORD_KINDS[kind].store, raw = readRaw(key);
+      if (raw == null) return;
+      var v = parse(raw), kept = applyRecordRemovals(log, kind, v);
+      if (kept === v) return;
+      if (writeVal(key, kept)) changed = true;
+      else blocked[key] = true;   // same reasoning as reconcileSetStores below
+    });
+    return changed;
   }
 
   // Subtract mc-setlog.js's removals from the three union-merged set stores.
@@ -457,6 +580,7 @@
 
   function push() {
     var ops = [];
+    try { noteRecordRemovals(); } catch (e) {}   // C-S3-002: before the loop, so the log goes up with them
     Object.keys(STORES).forEach(function (key) {
       // A blocked key's last pulled merge never made it to disk — the local
       // value on this device is stale relative to what the server already

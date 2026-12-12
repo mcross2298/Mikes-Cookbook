@@ -188,7 +188,11 @@ self.addEventListener('fetch', (event) => {
     event.waitUntil(revalidation.catch(() => {}));
     event.respondWith(
       caches.match(req).then((cached) =>
-        cached || revalidation.then((res) => res || caches.match('./index.html'))
+        cached || revalidation.then((res) => res ||
+          // Fleet audit C-PLAT-001: recipe.html / collection.html read their id
+          // from location.search, so offline the precached page serves any
+          // ?id= / ?c= — not only the ones opened online before.
+          caches.match(req, { ignoreSearch: true }).then((page) => page || caches.match('./index.html')))
       )
     );
     return;

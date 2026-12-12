@@ -396,6 +396,59 @@ ok('module.exports captured all 9 merge fns', !!(M && M.mergeMacros && M.mergeAr
       !M.consumeWriteAllowed('y', M.hashStr('x'), true));
   }
 
+  // Fleet audit C-DATA-004: malformed entries never survive a merge.
+  {
+    const merged = M.mergeArrayByField([null, { recipe_id: 'a' }, 'x'], [{ recipe_id: 'b' }, null, 7], 'recipe_id');
+    ok('C-DATA-004: mergeArrayByField drops null/scalar entries', JSON.stringify(merged.map((e) => e.recipe_id)) === '["a","b"]');
+    let cooked, threw = false;
+    try { cooked = M.mergeCookedByRecipe({ a: [{ at: '2026-01-01' }], b: 'x' }, { a: { at: 1 }, c: null }); } catch (e) { threw = true; }
+    ok('C-DATA-004: mergeCookedByRecipe takes a non-list value as empty, never throws', !threw && cooked.a.length === 1 && cooked.b.length === 0);
+  }
+
+  // Fleet audit C-S3-002: a deletion on one device reaches the other.
+  // Phone replaces week 1 with week 2 and deletes a recipe, a custom item and
+  // a cook-log entry; a laptop still holding all of it syncs next.
+  {
+    const server = {};
+    const rows = () => Object.keys(server).map((k) => ({ store_key: k, data: server[k] }));
+    const land = (ops) => ops.forEach((o) => { server[o.store_key] = JSON.parse(JSON.stringify(o.data)); });
+    const week1 = { meals: [{ uid: 'm1', id: 'soup', day: 'Mon' }, { uid: 'm2', id: 'salmon', day: 'Tue' }] };
+    const week2 = { meals: [{ uid: 'm3', id: 'chili', day: 'Mon' }, { uid: 'm4', id: 'tacos', day: 'Tue' }] };
+    const recipes = [{ recipe_id: 'my-pie', title: 'Pie' }, { recipe_id: 'my-stew', title: 'Stew' }];
+    const custom = [{ uid: 'c1', text: 'foil' }, { uid: 'c2', text: 'ice' }];
+    const cooked = { soup: [{ at: '2026-12-01T18:00:00Z' }, { at: '2026-12-05T18:00:00Z' }] };
+    server['mc-cookbook:mealplan'] = week1; server['mc-cookbook:userrecipes'] = recipes;
+    server['mc-cookbook:mealplan:custom'] = custom; server['mc-cookbook:cooked'] = cooked;
+    const S = (o) => JSON.stringify(o);
+    const holding = { 'mc-cookbook:mealplan': S(week1), 'mc-cookbook:userrecipes': S(recipes), 'mc-cookbook:mealplan:custom': S(custom), 'mc-cookbook:cooked': S(cooked) };
+
+    // Phone: in sync, then edits and pushes.
+    const phone = await loadSyncCycle(rows(), [], holding);
+    land(phone.pushedOps); phone.pushedOps.length = 0;
+    phone.store['mc-cookbook:mealplan'] = S(week2);
+    phone.store['mc-cookbook:userrecipes'] = S([recipes[1]]);
+    phone.store['mc-cookbook:mealplan:custom'] = S([custom[1]]);
+    phone.store['mc-cookbook:cooked'] = S({ soup: [cooked.soup[1]] });
+    await phone.M.push();
+    land(phone.pushedOps);
+    const log = server['mc-cookbook:setlog'] || {};
+    ok('C-S3-002: the phone\'s push records each removal', log['meal:m1'] && log['meal:m1'].on === 0 && log['urc:my-pie'] && log['cus:c1'] && log['ck:soup|2026-12-01T18:00:00Z']);
+
+    // Laptop: still holds week 1 and everything the phone deleted.
+    const laptop = await loadSyncCycle(rows(), [], Object.assign({}, holding));
+    land(laptop.pushedOps);
+    const plan = JSON.parse(laptop.store['mc-cookbook:mealplan']);
+    ok('C-S3-002: the laptop ends with week 2 only, not 4 dinners for 2 slots', S(plan.meals.map((m) => m.uid).sort()) === '["m3","m4"]');
+    ok('C-S3-002: the deleted recipe stays deleted on the laptop', S(JSON.parse(laptop.store['mc-cookbook:userrecipes']).map((r) => r.recipe_id)) === '["my-stew"]');
+    ok('C-S3-002: the removed custom item stays removed', S(JSON.parse(laptop.store['mc-cookbook:mealplan:custom']).map((c) => c.uid)) === '["c2"]');
+    ok('C-S3-002: the removed cook-log entry stays removed', JSON.parse(laptop.store['mc-cookbook:cooked']).soup.length === 1);
+    ok('C-S3-002: the server never gets week 1 back', S(server['mc-cookbook:mealplan'].meals.map((m) => m.uid).sort()) === '["m3","m4"]');
+
+    // Adding back an id the log says is off wins over the old removal.
+    const edits = phone.M.inferRemovals('urc', [], [recipes[0]], { 'urc:my-pie': { on: 0, ts: 1 } }, 5);
+    ok('C-S3-002: re-adding a deleted recipe records it as back on', edits['urc:my-pie'] && edits['urc:my-pie'].on === 1);
+  }
+
   if (fail) { console.error(`\ntest-mc-sync-merge: ${pass} passed, ${fail} FAILED`); process.exit(1); }
   console.log(`test-mc-sync-merge: all ${pass} assertions passed`);
 })();
