@@ -231,17 +231,25 @@
     return String(Math.max(0.001, Math.round(v * 1000) / 1000));
   }
   function prettyNumber(v) {
+    // Not a real amount: say nothing rather than "0" or "Infinity".
+    if (typeof v !== "number" || !isFinite(v)) return "";
+    if (v < 0) return String(Math.round(v * 100) / 100);
     var whole = Math.floor(v + 1e-9);
     var frac = v - whole;
+    // Kitchen fractions, eighths included, and a match only within 5% of
+    // the whole amount (fleet audit C-ENG-002): a fixed 0.06 window showed
+    // 3/8 as 1/3 and 0.19 as 1/4, up to 29% off. No close fraction falls
+    // through to a two-place decimal, which is honest and still parseable.
     var FRACTIONS = [
-      [1 / 4, "1/4"], [1 / 3, "1/3"], [1 / 2, "1/2"],
-      [2 / 3, "2/3"], [3 / 4, "3/4"]
+      [1 / 8, "1/8"], [1 / 4, "1/4"], [1 / 3, "1/3"], [3 / 8, "3/8"], [1 / 2, "1/2"],
+      [5 / 8, "5/8"], [2 / 3, "2/3"], [3 / 4, "3/4"], [7 / 8, "7/8"]
     ];
-    var best = null, bestDiff = 0.06;
+    var best = null, bestDiff = Infinity;
     for (var i = 0; i < FRACTIONS.length; i++) {
       var d = Math.abs(frac - FRACTIONS[i][0]);
       if (d < bestDiff) { best = FRACTIONS[i][1]; bestDiff = d; }
     }
+    if (bestDiff > Math.max(0.01, 0.05 * v)) best = null;
     // A real amount must never render as "0". Scaling a batch-yield recipe
     // down (a 24-serving cheesecake at 1 serving) drives small quantities
     // under the 0.06 fraction floor, and the old `String(whole)` turned
@@ -250,9 +258,10 @@
     // through to the whole number when there IS a whole number; otherwise
     // render a small-but-honest amount. Stays numerically parseable
     // (mc-grocery.js's parseQty re-reads these strings), so no "a pinch".
-    if (frac < 0.06) return whole > 0 ? String(whole) : smallAmount(v);
-    if (frac > 0.94) return String(whole + 1);
+    if (frac < 0.06 && frac <= 0.05 * v) return whole > 0 ? String(whole) : smallAmount(v);
+    if (frac > 0.94 && (1 - frac) <= 0.05 * v) return String(whole + 1);
     if (best) return (whole > 0 ? whole + " " : "") + best;
+    if (whole === 0 && v < 0.06) return smallAmount(v);
     return String(Math.round(v * 100) / 100);
   }
 

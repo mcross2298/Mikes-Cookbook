@@ -99,6 +99,24 @@ ok('smallAmount never returns "0" for a positive value', CB.smallAmount(1e-9) !=
 ok('smallAmount avoids exponent notation', CB.smallAmount(1e-9).indexOf('e') < 0);
 ok('smallAmount is parseable', parseQty(CB.smallAmount(0.0208)) > 0);
 
+/* ── Fractions are close, or not shown (fleet audit C-ENG-002) ────────────
+   A fixed 0.06 window let 0.375 read as 1/3 and 0.194 as 1/4 (29% off).
+   Eighths are kitchen fractions; anything with no fraction within 5% is a
+   decimal. Non-finite input says nothing, and a negative is never "0". */
+ok('0.375 reads 3/8', CB.prettyNumber(0.375) === '3/8');
+ok('0.125 reads 1/8', CB.prettyNumber(0.125) === '1/8');
+ok('0.875 reads 7/8', CB.prettyNumber(0.875) === '7/8');
+ok('0.625 reads 5/8', CB.prettyNumber(0.625) === '5/8');
+ok('0.194 does not read 1/4', CB.prettyNumber(0.194) !== '1/4' && parseQty(CB.prettyNumber(0.194)) > 0);
+ok('1/3 still reads 1/3', CB.prettyNumber(1 / 3) === '1/3');
+ok('-1 is not "0"', CB.prettyNumber(-1) !== '0');
+ok('Infinity says nothing', CB.prettyNumber(Infinity) === '');
+ok('NaN says nothing', CB.prettyNumber(NaN) === '');
+for (let i = 1; i < 400; i++) {
+  const v = i / 37, out = CB.prettyNumber(v), back = parseQty(out);
+  if (!(Math.abs(back - v) <= Math.max(0.06, 0.05 * v) + 1e-9)) { ok('prettyNumber(' + v + ') = ' + out + ' is within 5%', false); break; }
+}
+
 /* ── the two duplicated copies must agree ────────────────────────────────── */
 let drift = 0;
 for (let i = 0; i < 2000; i++) {

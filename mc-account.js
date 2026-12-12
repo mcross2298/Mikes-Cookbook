@@ -179,7 +179,7 @@
     wrap.className = 'acct-backup';
     wrap.innerHTML =
       '<div class="acct-hr"></div>' +
-      '<div class="acct-sub">Back up your data as a file, or restore from one — works whether you’re signed in or not.</div>' +
+      '<div class="acct-sub">Back up your data as a file, or restore from one — works whether you’re signed in or not. Photos stay on this device and are not in the file.</div>' +
       '<div class="acct-sub" id="acctBackupLast">' + lastBackupLine() + '</div>' +
       '<button class="acct-btn acct-secondary" id="acctExport">Export data</button>' +
       '<button class="acct-btn acct-secondary" id="acctImport">Import data</button>' +

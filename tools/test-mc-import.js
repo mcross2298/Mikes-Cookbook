@@ -147,5 +147,31 @@ eq('5d. not a duration at all -> null', I.parseISODuration('not a duration'), nu
 }
 eq('5h. unrecognized ingredient defaults to Pantry, not a false-positive guess', I.guessCategory('vanilla extract'), 'Pantry');
 
+/* ── 6. Amounts as recipe sites publish them (fleet audit C-ENG-003) ───── */
+{
+  const cases = [
+    ['1 \u00bd cups flour', '1 1/2', 'cups', 'flour'],
+    ['\u00bd cup sugar', '1/2', 'cup', 'sugar'],
+    ['1\u00bd tsp salt', '1 1/2', 'tsp', 'salt'],
+    ['2-3 cloves garlic', '2-3', 'cloves', 'garlic'],
+    ['2 to 3 tbsp olive oil', '2-3', 'tbsp', 'olive oil'],
+    ['1-1/2 cups milk', '1 1/2', 'cups', 'milk'],
+    ['1/4-1/2 tsp cayenne', '1/4-1/2', 'tsp', 'cayenne'],
+    ['.5 cup water', '0.5', 'cup', 'water'],
+    ['200g plain yogurt', '200', 'g', 'plain yogurt'],
+  ];
+  cases.forEach(([line, q, u, item], i) => {
+    const p = I.parseIngredientLine(line);
+    eq('6' + String.fromCharCode(97 + i) + '. "' + line + '" quantity', p.quantity, q);
+    eq('6' + String.fromCharCode(97 + i) + '. "' + line + '" unit', p.unit, u);
+    eq('6' + String.fromCharCode(97 + i) + '. "' + line + '" item', p.item, item);
+  });
+  eq('6j. a fraction mid-sentence is not a quantity', I.parseIngredientLine('Add \u00bd of the onions').quantity, null);
+  const nut = (cal) => I.normalizeRecipeFromJsonLd({ '@type': 'Recipe', name: 'X', recipeIngredient: ['1 egg'],
+    nutrition: { calories: cal, proteinContent: '10 g', fatContent: '5 g', carbohydrateContent: '20 g' } }, 'https://example.com/');
+  eq('6k. "1,250 kcal" is 1250 calories, not 1', nut('1,250 kcal').macros.calories, 1250);
+  eq('6l. "approx. 300 kcal" is 300, not NaN', nut('approx. 300 kcal').macros.calories, 300);
+}
+
 console.log(`test-mc-import: ${pass} passed, ${fail} failed`);
 if (fail > 0) process.exit(1);
