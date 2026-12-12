@@ -35,6 +35,8 @@ jobs:
     timeout-minutes: 30
     env:
       BASE: ${{ github.event.inputs.base || 'https://mcross2298.github.io/Mikes-Cookbook' }}
+      # Same pin as pages.yml (fleet audit C-S3-010); bump the two together.
+      PLAYWRIGHT_VERSION: "1.66.0"
     steps:
       - uses: actions/checkout@v4
 
@@ -45,7 +47,7 @@ jobs:
         continue-on-error: true
         run: |
           npm init -y >/dev/null
-          npm install --no-save playwright@^1
+          npm install --no-save "playwright@$PLAYWRIGHT_VERSION"
           npx playwright install --with-deps chromium
       - name: Install Playwright (retry)
         id: setup2
@@ -53,7 +55,7 @@ jobs:
         run: |
           echo "::warning::The Playwright install failed once; retrying it."
           sleep 20
-          npm install --no-save playwright@^1
+          npm install --no-save "playwright@$PLAYWRIGHT_VERSION"
           npx playwright install --with-deps chromium
 
       - name: Wait for the site
@@ -65,8 +67,22 @@ jobs:
           done
           echo "::error::$BASE/index.html did not answer"; exit 1
 
+      - name: The live site is the gated build (fleet audit C-S3-007)
+        id: gated
+        # The deploy job stamps sw.js with mc-cookbook-ci-<run>. Any other
+        # cache name means GitHub's legacy branch build (raw, unverified,
+        # unminified main) is what is being served: Settings > Pages > Source
+        # is still "Deploy from a branch", or the gated deploy failed.
+        run: |
+          name=$(curl -sf "$BASE/sw.js?gated=$(date +%s)" | grep -oE "CACHE_NAME = '[^']+'" | head -1)
+          echo "live: ${name:-none}"
+          case "$name" in *"'mc-cookbook-ci-"*) exit 0;; esac
+          echo "::error::The live sw.js is not from the gated deploy (${name:-no CACHE_NAME found})."
+          exit 1
+
       - name: Smoke test
         id: smoke
+        if: ${{ !cancelled() && steps.site.outcome == 'success' }}
         run: node tools/smoke-test.js "$BASE" 2>&1 | tee smoke.log; exit ${PIPESTATUS[0]}
 
       - name: Open or update the live-qa issue
@@ -76,6 +92,7 @@ jobs:
           SITE: ${{ steps.site.outcome }}
           SETUP: ${{ steps.setup2.outcome }}
           SMOKE: ${{ steps.smoke.outcome }}
+          GATED: ${{ steps.gated.outcome }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           if [ "$SMOKE" = failure ]; then
@@ -83,6 +100,10 @@ jobs:
             TITLE="Live QA: smoke test failing on the live site"
             FAILS=$(grep '^FAIL ' smoke.log | head -20 | sed 's/^/- /')
             BODY=$(printf 'Nightly live QA against %s failed.\n\n%s\n\nRun: %s\n\nClose this once the site passes again.' "$BASE" "${FAILS:-(see the run log)}" "$RUN_URL")
+          elif [ "$GATED" = failure ]; then
+            KIND=raw-deploy
+            TITLE="Live QA: the live cookbook is not the gated build"
+            BODY=$(printf 'The live sw.js at %s does not carry the gated deploy'"'"'s cache name (mc-cookbook-ci-N), so GitHub'"'"'s legacy branch build is what people are getting: unverified, unminified main. Settings > Pages > Source should be "GitHub Actions" (fleet audit C-S3-007), or the last Verify & Deploy run failed.\n\nRun: %s\n\nClose this once the live site is the gated build again.' "$BASE" "$RUN_URL")
           elif [ "$SITE" = failure ]; then
             KIND=site-down
             TITLE="Live QA: the live cookbook did not answer"

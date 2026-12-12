@@ -18,10 +18,17 @@ on:
     branches: ["main"]
   workflow_dispatch:
 
+# Fleet audit C-S3-010: the verify job runs PR code, so it gets a read-only
+# token; only the deploy job can write Pages.
 permissions:
   contents: read
-  pages: write
-  id-token: write
+
+env:
+  # Fleet audit C-S3-010: one pinned Playwright for every install here, so a
+  # new Chromium can't move the touch-target ratchet with no code change.
+  # 1.66.0 is what `playwright@^1` resolved to when it was pinned. Bump it in
+  # its own PR.
+  PLAYWRIGHT_VERSION: "1.66.0"
 
 concurrency:
   # PRs cancel their own superseded runs; main never cancels mid-deploy.
@@ -161,7 +168,7 @@ jobs:
         # Playwright-driven tests.
         run: |
           npm init -y
-          npm install --no-save playwright@^1
+          npm install --no-save "playwright@$PLAYWRIGHT_VERSION"
           npx playwright install --with-deps chromium
           python3 -m http.server 8765 &
           sleep 1
@@ -196,7 +203,7 @@ jobs:
         # above — that one already cleaned up after itself before this runs.
         run: |
           npm init -y
-          npm install --no-save playwright@^1
+          npm install --no-save "playwright@$PLAYWRIGHT_VERSION"
           npx playwright install --with-deps chromium
           node tools/check-a11y.mjs
           rm -rf node_modules package.json package-lock.json
@@ -226,6 +233,10 @@ jobs:
   deploy:
     needs: verify
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -242,6 +253,15 @@ jobs:
         run: |
           npm install --prefix /tmp/min-ci --no-save terser@5.36.0
           NODE_PATH=/tmp/min-ci/node_modules node tools/minify-deploy.js . --report
+      - name: Publish the app only (fleet audit C-S3-008)
+        # No page loads any of these: the recipe source (recipes-data.js is
+        # split into recipes-index.js and the detail shards), features.js
+        # (read only by the tour-coverage gate), the gates and tooling, the
+        # edge function source, the audit evidence and the docs. Removed
+        # after the minify step, which runs tools/minify-deploy.js.
+        run: |
+          rm -rf tools docs GO_LIVE supabase .github
+          rm -f recipes-data.js features.js ./*.md README.txt
       - name: Setup Pages
         uses: actions/configure-pages@v5
       # One artifact name per attempt. Upload and deploy share this job, so
