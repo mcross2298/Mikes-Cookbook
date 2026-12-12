@@ -144,7 +144,7 @@ starts from a true list:
   the Home auto-draft offer. Cleared when a real plan is built.
 - `mc-cookbook:mealplan:recap-dismissed` — the week key of the dismissed weekly
   recap card. Also a bare string, not JSON.
-- `mc-cookbook:tourSeen` — `"1"` once the Quick Tour banner is taken or closed.
+- `mc-cookbook:tourSeen` — `"1"` once the Quick Tour banner is taken or closed, or the tour itself is finished or skipped (`quick-tour.html` writes the same key; its old `mc-cookbook:tour-done` had no reader, fleet audit C-TOUR-001/006).
 - `mc-cookbook:authCodePending` — `{email, t}` while an email sign-in code is on
   its way (#181), so reopening the app after checking email goes straight back
   to the code box. Cleared on sign-in, on "Different email", and after an

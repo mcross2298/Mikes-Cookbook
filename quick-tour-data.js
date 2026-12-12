@@ -241,7 +241,7 @@
     }
     if(s.cta){
       if(s.last){
-        h+='<a class="qt-finish-cta" href="'+s.cta.href+'" onclick="markDone()">'+s.cta.ico+' '+s.cta.name+' →</a>';
+        h+='<a class="qt-finish-cta" href="'+s.cta.href+'" onclick="if(window.markDone)markDone()">'+s.cta.ico+' '+s.cta.name+' →</a>';
       } else {
         h+='<a class="qt-try" href="'+s.cta.href+'">'
           +'<div class="qt-try-ico">'+s.cta.ico+'</div>'
