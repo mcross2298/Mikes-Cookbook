@@ -43,6 +43,9 @@
       mergeReplaceByTs: function () { return mergeReplaceByTs.apply(null, arguments); },
       mergeMapByTs: function () { return mergeMapByTs.apply(null, arguments); },
       reconcileSetStores: function () { return reconcileSetStores.apply(null, arguments); },
+      // Fleet audit FLEET-F2-001
+      consumeWriteAllowed: function () { return consumeWriteAllowed.apply(null, arguments); },
+      hashStr: function () { return hashStr.apply(null, arguments); },
       // C2 regression coverage (tools/test-mc-sync-merge.js): pull/push and
       // the snapshot/blocked bookkeeping close over `client`/`user`, which
       // only exist once the MC_SB.configured guard below passes — so unlike
@@ -147,6 +150,30 @@
   }
 
   function readRaw(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  // Fleet audit FLEET-F2-001: MC Training runs on this same origin, so its
+  // localStorage IS this app's localStorage. A 'replace' pull used to write
+  // the server copy over a workout MC Training had logged but not pushed yet
+  // (offline at the gym, or inside its 30 s push window), and MC Training then
+  // saw local == server and lost it. A consumer pull now writes only when the
+  // key is absent, or when what is there is exactly what this app's own last
+  // consumer pull wrote. Its hash is kept under a key outside the
+  // 'mc-cookbook:' prefix, so a backup never carries it to another device.
+  var CONSUME_MARKS_KEY = 'mc-cookbook-consume-marks';
+  function hashStr(str) {
+    var h = 5381; str = String(str);
+    for (var i = 0; i < str.length; i++) h = ((h << 5) + h + str.charCodeAt(i)) | 0;
+    return 'h' + (h >>> 0).toString(36) + ':' + str.length;
+  }
+  function consumeWriteAllowed(localRaw, mark, ownerPresent) {
+    if (localRaw == null) return true;
+    if (mark) return mark === hashStr(localRaw);
+    return !ownerPresent;
+  }
+  // MC Training's own stores: any of them means the owning app runs here.
+  function consumeOwnerPresent() {
+    return ['mc_setlog_v1', 'mc_prefs_v1', 'mc_active_prog', 'mc_program_progress_v1']
+      .some(function (k) { return readRaw(k) != null; });
+  }
   function parse(s) { try { return JSON.parse(s); } catch (e) { return null; } }
   function writeVal(k, v) {
     try { localStorage.setItem(k, JSON.stringify(v)); return true; }
@@ -349,7 +376,19 @@
         // the pulled CONSUME data), so a change in either arms the one-shot
         // reload — a fresh sign-in shouldn't need a manual navigation to show
         // cross-app data that just arrived.
+        function pullConsumeKey(key) {
+          var remote = remoteByKey[key];
+          if (remote == null) return;
+          var before = readRaw(key);
+          var marks = parse(readRaw(CONSUME_MARKS_KEY)) || {};
+          if (!consumeWriteAllowed(before, marks[key], consumeOwnerPresent())) return;
+          if (!writeVal(key, remote)) return;
+          marks[key] = hashStr(readRaw(key));
+          try { localStorage.setItem(CONSUME_MARKS_KEY, JSON.stringify(marks)); } catch (e) {}
+          if (readRaw(key) !== before) pulledChange = true;
+        }
         function pullKey(key, strategy) {
+          if (strategy === 'replace') { pullConsumeKey(key); return; }
           var local = parse(readRaw(key));
           var remote = remoteByKey[key];
           var before = readRaw(key);

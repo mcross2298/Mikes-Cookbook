@@ -66,6 +66,9 @@ const ALLOWED_SILENT = [
   // A bare ISO timestamp feeding the "Last backup: …" line — cosmetic;
   // losing it means the nudge fires a little early next time, nothing more.
   { file: 'mc-export.js', arg: 'BACKUP_KEY' },
+  // FLEET-F2-001's consumer mark. Losing it fails safe: with no mark, a
+  // consumer pull leaves MC Training's key alone wherever MC Training runs.
+  { file: 'mc-sync.js', arg: 'CONSUME_MARKS_KEY' },
   // The email sign-in code's pending address (#181). Losing it means a
   // reopened app shows the email form instead of the code box; the code in
   // the email still works. writePending() is copied from the workout app
