@@ -113,7 +113,7 @@
     storageWarned = true;
     // plannerToast is a hoisted function declaration further down this
     // same IIFE, so it's callable from here regardless of source order.
-    plannerToast("Storage is full — that change didn't save. Remove some cook-log photos to free space.");
+    plannerToast("Storage is full — that change didn't save. Back up, then delete recipes, plans or tracker days you no longer need. (Photos are stored separately and don't use this space.)");
   }
   function writeStore(key, value) {
     try { localStorage.setItem(key, value); return true; }
@@ -1827,9 +1827,8 @@
     card.appendChild(el("p", "backup-copy",
       "Export a backup file to keep your favorites, weekly plan, grocery " +
       "check-offs, cook log, macro tracker and your own recipes safe — or to " +
-      "move them to another phone. Cook-log photos are included, so a backup " +
-      "with photos can be several MB. Importing replaces what&rsquo;s on this " +
-      "device."));
+      "move them to another phone. Photos stay on this device and are not in " +
+      "the backup. Importing replaces what&rsquo;s on this device."));
 
     var iso;
     try { iso = localStorage.getItem(BACKUP_KEY); } catch (e) { iso = null; }
@@ -4615,8 +4614,11 @@
       match: function (t) { return t > 0 && t <= 30; } },
     { key: "standard", emoji: "🕐", label: "Standard nights", short: "Standard", sub: "About an hour",
       match: function (t) { return t > 30 && t <= 60; } },
+    // No time limit means no narrowing: it used to be the complement of the
+    // other two (over an hour only), so every no-rush night came from the
+    // 18 longest recipes (fleet audit C-ENG-010).
     { key: "none", emoji: "♾️", label: "No rush", short: "No rush", sub: "No time limit",
-      match: function (t) { return t === 0 || t > 60; } }
+      match: function () { return true; } }
   ];
   function bwqTotalTime(r) { return (r.prep_time_mins || 0) + (r.cook_time_mins || 0); }
 

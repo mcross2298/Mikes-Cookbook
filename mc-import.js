@@ -137,10 +137,15 @@
   }
 
   // "320 kcal" / "320" / "12 g" → the leading number, or null.
+  // A thousands separator is part of the number ("1,250 kcal" is 1250, not
+  // 1) and a lone period is not one ("approx. 300" is 300, not NaN) — fleet
+  // audit C-ENG-003.
   function leadingNumber(s) {
     if (s == null) return null;
-    var m = String(s).match(/[\d.]+/);
-    return m ? Math.round(parseFloat(m[0])) : null;
+    var m = String(s).match(/\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+/);
+    if (!m) return null;
+    var n = parseFloat(m[0].replace(/,/g, ""));
+    return isFinite(n) ? Math.round(n) : null;
   }
 
   /* ── ingredient-line parsing ──────────────────────────────────────────
@@ -149,7 +154,28 @@
      {quantity:"2 1/2", unit:"cups", item:"chopped onion"}; "Salt to taste"
      → {quantity:null, unit:null, item:"Salt to taste"} when no leading
      quantity is found at all, rather than forcing a false split. */
-  var QTY_RE = /^(\d+\s+\d+\/\d+|\d+\/\d+|\d+(?:\.\d+)?)\s+/;
+  // An amount is a mixed number, a fraction or a decimal, optionally a range
+  // ("2-3", "2 to 3", "1/4-1/2"), which cookbook.js's scaleQuantity scales at
+  // both ends. normalizeAmount() first rewrites what recipe sites actually
+  // publish into that shape — "½", "1½", "1 ½", "1-1/2", ".5", "200g" — so
+  // none of them lands whole in the item with no quantity (C-ENG-003).
+  var NUM_SRC = "\\d+\\s+\\d+\\/\\d+|\\d+\\/\\d+|\\d+(?:\\.\\d+)?";
+  var QTY_RE = new RegExp("^(" + NUM_SRC + ")(?:\\s*(?:-|\u2013|\u2014|to)\\s*(" + NUM_SRC + "))?\\s+", "i");
+  var VULGAR = { "\u00bc": "1/4", "\u00bd": "1/2", "\u00be": "3/4", "\u2150": "1/7", "\u2151": "1/9",
+    "\u2152": "1/10", "\u2153": "1/3", "\u2154": "2/3", "\u2155": "1/5", "\u2156": "2/5",
+    "\u2157": "3/5", "\u2158": "4/5", "\u2159": "1/6", "\u215a": "5/6", "\u215b": "1/8",
+    "\u215c": "3/8", "\u215d": "5/8", "\u215e": "7/8" };
+  function normalizeAmount(line) {
+    return String(line)
+      // "1½" / "1 ½" → "1 1/2"; a bare "½" → "1/2".
+      .replace(/(\d) ?([\u00bc-\u00be\u2150-\u215e])|([\u00bc-\u00be\u2150-\u215e])/g, function (_, d, f, bare) {
+        return d ? d + " " + VULGAR[f] : VULGAR[bare];
+      })
+      .replace(/\u2044/g, "/")                             // fraction slash
+      .replace(/^(\d+)-(\d+\/\d+)(?=\s)/, "$1 $2")         // "1-1/2" → "1 1/2"
+      .replace(/^\.(\d)/, "0.$1")                          // ".5" → "0.5"
+      .replace(/^(\d+(?:\.\d+)?)(kg|mg|g|ml|l|oz|lbs?|tbsp|tsp)\b/i, "$1 $2"); // "200g" → "200 g"
+  }
   var UNIT_WORDS = [
     "cups?", "tablespoons?", "tbsp\\.?", "teaspoons?", "tsp\\.?",
     "ounces?", "oz\\.?", "pounds?", "lbs?\\.?", "grams?", "g\\b", "kilograms?", "kg",
@@ -158,11 +184,11 @@
   ];
   var UNIT_RE = new RegExp("^(" + UNIT_WORDS.join("|") + ")\\.?\\s+", "i");
   function parseIngredientLine(rawLine) {
-    var line = stripTags(rawLine);
+    var line = normalizeAmount(stripTags(rawLine));
     var quantity = null, unit = null, item = line;
     var qm = line.match(QTY_RE);
     if (qm) {
-      quantity = qm[1].trim();
+      quantity = qm[1].trim() + (qm[2] ? "-" + qm[2].trim() : "");
       var rest = line.slice(qm[0].length);
       var um = rest.match(UNIT_RE);
       if (um) { unit = um[1].replace(/\.$/, ""); item = rest.slice(um[0].length).trim(); }

@@ -1373,7 +1373,16 @@ const ok = (n, c) => { console.log((c ? 'PASS ' : 'FAIL ') + n); if (!c) fails++
         });
         maxSum += Math.max(...Object.values(cats));
       }
-      return { soupShare: soup / slots, avgMax: maxSum / 40 };
+      // Fleet audit C-ENG-010: a No rush night is not narrowed to the
+      // recipes over an hour; it draws on every recipe.
+      const mins = (r) => (r.prep_time_mins || 0) + (r.cook_time_mins || 0);
+      let rushPicks = 0, rushShort = 0;
+      for (let i = 0; i < 20; i++) {
+        __wk('dinner', 'time', { dayBuckets: { Fri: 'none', Sat: 'none', Sun: 'none' } }).grid.forEach((g) => {
+          rushPicks++; if (mins(byId[g.id]) <= 60) rushShort++;
+        });
+      }
+      return { soupShare: soup / slots, avgMax: maxSum / 40, rushPicks, rushShort };
     });
     ok('week draft: the engine hook attached', hooked && !!wk);
     if (wk) {
@@ -1381,6 +1390,8 @@ const ok = (n, c) => { console.log((c ? 'PASS ' : 'FAIL ') + n); if (!c) fails++
         wk.soupShare <= 0.40);
       ok('week draft: no category fills a week (avg most-of-one ' + wk.avgMax.toFixed(1) + ', max 3)',
         wk.avgMax <= 3);
+      ok('time check: No rush nights draw on every recipe (' + wk.rushShort + ' of ' + wk.rushPicks + ' picks an hour or less)',
+        wk.rushPicks > 0 && wk.rushShort > wk.rushPicks / 2);
     }
     await wkCtx.close();
   }
