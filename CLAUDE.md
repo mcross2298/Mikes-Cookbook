@@ -419,8 +419,13 @@ committed `CACHE_NAME` is informational, but keep the precache list current.
 
 `.github/workflows/pages.yml` has two jobs. **`verify`** runs on pull requests
 and on `main`; every gate in it is blocking. **`deploy`** runs only on `main`,
-only after `verify` passes, and publishes the repo root to GitHub Pages — so
-**every merge to `main` is a production release.** `live-qa.yml` runs the smoke
+only after `verify` passes, and publishes the app to GitHub Pages: the repo
+root minus `tools/`, `docs/`, `GO_LIVE/`, `supabase/`, the `.md` docs,
+`recipes-data.js` and `features.js`, which no page loads (fleet audit
+C-S3-008). So **every merge to `main` is a production release.** Pages
+permissions sit on the deploy job only, Playwright is pinned in one
+`PLAYWRIGHT_VERSION` per workflow (C-S3-010), and live QA fails if the
+live `sw.js` isn't the gated build's `mc-cookbook-ci-N` (C-S3-007). `live-qa.yml` runs the smoke
 test against the deployed site nightly; `main-guard.yml` opens an issue for a
 commit that reached `main` without a pull request.
 

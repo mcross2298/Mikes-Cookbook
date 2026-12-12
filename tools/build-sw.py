@@ -35,6 +35,9 @@ SKIP = {
     # ship. Precaching it anyway would push 1.04 MB over the wire on every
     # install for a file nothing ever requests.
     "recipes-data.js",
+    # Fleet audit C-S3-008: the feature registry is read only by
+    # tools/check-tour-coverage.js; no page loads it, and the deploy drops it.
+    "features.js",
 }
 # CI initiative 3: recipe photos live under images/, hand-off'd one at a time
 # per CLAUDE.md's photo hand-off rule. Scanned separately (and recursively —
