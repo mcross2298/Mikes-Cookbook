@@ -72,6 +72,12 @@
   function parseQty(qty) {
     if (qty == null) return null;
     var s = String(qty).trim();
+    // Fleet audit C-ENG-011: phone keyboards and recipe sites write "½" and
+    // "1 ½"; map them to a/b so they scale like 1/2 instead of passing through.
+    s = s.replace(/[\u00bd\u2153\u2154\u00bc\u00be\u215b\u215c\u215d\u215e]/g, function (c) {
+      return " " + { "\u00bd": "1/2", "\u2153": "1/3", "\u2154": "2/3", "\u00bc": "1/4", "\u00be": "3/4",
+        "\u215b": "1/8", "\u215c": "3/8", "\u215d": "5/8", "\u215e": "7/8" }[c];
+    }).trim();
     var m = s.match(/^(\d+)\s+(\d+)\/(\d+)$/);                 // mixed: "1 1/2"
     if (m) return parseInt(m[1], 10) + parseInt(m[2], 10) / parseInt(m[3], 10);
     if ((m = s.match(/^(\d+)\/(\d+)$/))) return parseInt(m[1], 10) / parseInt(m[2], 10);

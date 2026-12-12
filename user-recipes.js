@@ -43,8 +43,42 @@
       // shape) used to blank every screen. Keep only real recipes.
       return Array.isArray(arr) ? arr.filter(function (r) {
         return r && typeof r === "object" && typeof r.recipe_id === "string" && r.recipe_id;
-      }) : [];
+      }).map(sanitize) : [];
     } catch (e) { return []; }
+  }
+  // Fleet audit C-S3-004: build() makes these fields numbers, but a restored
+  // backup or a synced row reaches here unchecked, and the recipe page puts
+  // them into innerHTML as they are. Coerce every numeric field on the way in,
+  // so a string can never be rendered as markup.
+  function num(v, dflt) {
+    var n = typeof v === "number" ? v : parseFloat(v);
+    return isFinite(n) ? n : dflt;
+  }
+  function sanitize(r) {
+    r.prep_time_mins = Math.max(0, num(r.prep_time_mins, 0));
+    r.cook_time_mins = Math.max(0, num(r.cook_time_mins, 0));
+    r.native_serving = Math.max(1, Math.round(num(r.native_serving, 2)));
+    r.scaling_options = Array.isArray(r.scaling_options)
+      ? r.scaling_options.map(function (n) { return Math.round(num(n, 0)); }).filter(function (n) { return n >= 1; })
+      : [2, 4];
+    if (!r.scaling_options.length) r.scaling_options = [2, 4];
+    r.instructions = (Array.isArray(r.instructions) ? r.instructions : []).filter(function (st) {
+      return st && typeof st === "object";
+    }).map(function (st, i) {
+      st.step_number = Math.round(num(st.step_number, i + 1));
+      return st;
+    });
+    var mp = r.macro_profiles;
+    if (!mp || typeof mp !== "object") r.macro_profiles = {};
+    else Object.keys(mp).forEach(function (tier) {
+      var m = mp[tier];
+      if (!m || typeof m !== "object") { mp[tier] = {}; return; }
+      Object.keys(m).forEach(function (k) {
+        var n = num(m[k], null);
+        if (n == null) delete m[k]; else m[k] = n;
+      });
+    });
+    return r;
   }
   function persist(arr) {
     try {
@@ -106,6 +140,12 @@
   function parseQtyNumber(qty) {
     if (qty == null) return null;
     var s = String(qty).trim();
+    // Fleet audit C-ENG-011: phone keyboards and recipe sites write "½" and
+    // "1 ½"; map them to a/b so they scale like 1/2 instead of passing through.
+    s = s.replace(/[\u00bd\u2153\u2154\u00bc\u00be\u215b\u215c\u215d\u215e]/g, function (c) {
+      return " " + { "\u00bd": "1/2", "\u2153": "1/3", "\u2154": "2/3", "\u00bc": "1/4", "\u00be": "3/4",
+        "\u215b": "1/8", "\u215c": "3/8", "\u215d": "5/8", "\u215e": "7/8" }[c];
+    }).trim();
     var m = s.match(/^(\d+)\s+(\d+)\/(\d+)$/); // mixed: "1 1/2"
     if (m) return parseInt(m[1], 10) + parseInt(m[2], 10) / parseInt(m[3], 10);
     if ((m = s.match(/^(\d+)\/(\d+)$/))) return parseInt(m[1], 10) / parseInt(m[2], 10); // simple fraction
@@ -192,7 +232,11 @@
     return has ? out : null;
   }
   function build(raw) {
-    var base = parseInt(raw.base_serving, 10) || 2;
+    // C-ENG-011 / C-TAP-002: a negative, zero or fractional "Makes" scaled every
+    // amount wrongly. The form rejects those; anything else that calls build()
+    // gets the nearest whole number from 1 to 48.
+    var base = Math.round(parseFloat(raw.base_serving));
+    base = isFinite(base) ? Math.min(48, Math.max(1, base)) : 2;
     var ings = (raw.ingredients || []).filter(function (i) { return (i.item || "").trim(); })
       .map(function (i) {
         return {

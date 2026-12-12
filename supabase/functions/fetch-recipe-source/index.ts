@@ -86,19 +86,44 @@ function isPrivateIPv4(ip: string): boolean {
   if (a === 169 && b === 254) return true; // link-local, incl. 169.254.169.254 cloud metadata
   if (a === 172 && b >= 16 && b <= 31) return true;
   if (a === 192 && b === 168) return true;
+  if (a === 100 && b >= 64 && b <= 127) return true; // 100.64.0.0/10 carrier-grade NAT
   if (a === 0) return true;
   if (a >= 224) return true; // multicast/reserved
   return false;
 }
 function isPrivateIPv6(ip: string): boolean {
-  const low = ip.toLowerCase();
-  if (low === "::1") return true;
-  if (low.startsWith("fe8") || low.startsWith("fe9") || low.startsWith("fea") || low.startsWith("feb")) return true; // fe80::/10
-  if (low.startsWith("fc") || low.startsWith("fd")) return true; // fc00::/7
-  if (low.startsWith("::ffff:")) {
-    const v4 = low.split(":").pop() || "";
-    if (v4.includes(".")) return isPrivateIPv4(v4);
+  // URL.hostname keeps the brackets ("[::1]") and the WHATWG parser rewrites a
+  // dotted v4 tail to hex ("::ffff:7f00:1"), so the address is parsed into its
+  // eight 16-bit words rather than matched as text (fleet audit C-ENG-005).
+  // Anything that does not parse fails closed.
+  let low = ip.toLowerCase();
+  if (low.startsWith("[") && low.endsWith("]")) low = low.slice(1, -1);
+  const zone = low.indexOf("%");
+  if (zone >= 0) low = low.slice(0, zone);
+  const dotted = low.match(/^(.*:)(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (dotted) {
+    const o = dotted.slice(2).map(Number);
+    if (o.some((n) => n > 255)) return true;
+    low = dotted[1] + ((o[0] << 8) | o[1]).toString(16) + ":" + ((o[2] << 8) | o[3]).toString(16);
   }
+  const halves = low.split("::");
+  if (halves.length > 2) return true;
+  const head = halves[0] ? halves[0].split(":") : [];
+  const tail = halves.length === 2 && halves[1] ? halves[1].split(":") : [];
+  const fill = halves.length === 2 ? 8 - head.length - tail.length : 0;
+  if (fill < 0 || (halves.length === 2 && fill < 1)) return true;
+  const words = head.concat(new Array(fill).fill("0"), tail);
+  if (words.length !== 8 || words.some((w) => !/^[0-9a-f]{1,4}$/.test(w))) return true;
+  const h = words.map((w) => parseInt(w, 16));
+  const v4 = [h[6] >> 8, h[6] & 255, h[7] >> 8, h[7] & 255].join(".");
+  if (h.slice(0, 7).every((x) => x === 0) && h[7] <= 1) return true; // :: unspecified, ::1 loopback
+  if (h.slice(0, 5).every((x) => x === 0) && h[5] === 0xffff) return isPrivateIPv4(v4); // ::ffff:0:0/96 mapped
+  if (h.slice(0, 6).every((x) => x === 0)) return isPrivateIPv4(v4); // ::/96 v4-compatible
+  if (h[0] === 0x64 && h[1] === 0xff9b && h.slice(2, 6).every((x) => x === 0)) return isPrivateIPv4(v4); // NAT64
+  if ((h[0] & 0xffc0) === 0xfe80) return true; // fe80::/10 link-local
+  if ((h[0] & 0xfe00) === 0xfc00) return true; // fc00::/7 unique-local
+  if ((h[0] & 0xff00) === 0xff00) return true; // ff00::/8 multicast
+  if (h[0] === 0x2001 && h[1] === 0x0db8) return true; // documentation
   return false;
 }
 
