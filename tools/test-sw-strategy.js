@@ -148,6 +148,25 @@ const netResp = tag => ({ status: 200, tag, clone() { return this; } });
         assert(!store.has(ORIGIN + '/missing.js'), '6: the 404 is not written into the cache');
     }
 
+    // 7. install precaches past the HTTP cache (fleet audit C-PLAT-002): a
+    //    request served from the browser's cache would pair old JS with new HTML.
+    {
+        const listeners = {}; let added = null;
+        const sandbox = {
+            self: { addEventListener: (t, fn) => { listeners[t] = fn; }, registration: {}, clients: {}, skipWaiting() {}, location: { origin: ORIGIN } },
+            caches: { open: async () => ({ addAll: async (list) => { added = list; } }), match: async () => undefined, keys: async () => [], delete: async () => true },
+            Request: class { constructor(u, o) { this.url = u; this.cache = (o && o.cache) || 'default'; } },
+            fetch: async () => netResp('NET'), Response: class {}, URL, setTimeout, clearTimeout, console,
+        };
+        vm.createContext(sandbox);
+        vm.runInContext(SRC, sandbox, { filename: 'sw.js' });
+        let wait = null;
+        listeners.install({ waitUntil(p) { wait = p; } });
+        await wait;
+        assert(Array.isArray(added) && added.length > 0, '7: install precaches the shell');
+        assert(added.every(r => r && r.cache === 'reload'), '7: every precache request bypasses the HTTP cache');
+    }
+
     if (failures) { console.error(`\ntest-sw-strategy: ${failures} FAILED of ${checks}`); process.exit(1); }
     console.log(`test-sw-strategy: all ${checks} assertions passed`);
 })();
