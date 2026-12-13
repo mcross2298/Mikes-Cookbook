@@ -32,7 +32,13 @@
 //     recipe's JSON-LD/ingredients are almost always near the top of the
 //     document, and mc-import.js already degrades honestly on a malformed
 //     trailing fragment via its own try/catch around JSON.parse).
-//   - Deployed with verify_jwt: true (signed-in cooks only) — this repo's
+//   - Signed-in cooks only, checked HERE (fleet audit C-S3-003). The
+//     platform's verify_jwt only proves the bearer is a JWT this project
+//     signed, and the public anon key embedded in the app is one, so on its
+//     own it let anyone holding that key use this proxy. signedInUser() asks
+//     Auth whose token it is; an anon key, an expired session or no header
+//     is a 401 before any URL is looked at.
+//   - Deployed with verify_jwt: true as well — this repo's
 //     Supabase project already has public (verify_jwt: false) utility
 //     functions (`food`, `parse-food`), but the MCP deploy tool's own
 //     guidance is to default new functions to JWT-required unless the
@@ -64,6 +70,28 @@ function corsHeaders(origin: string | null): Record<string, string> {
   };
   if (isAllowedOrigin(origin)) h["Access-Control-Allow-Origin"] = origin as string;
   return h;
+}
+
+// Auth's own answer to "whose token is this?". The anon key is a valid JWT,
+// so a claim check alone is not enough; /auth/v1/user returns a user only for
+// a real session. SUPABASE_URL and SUPABASE_ANON_KEY are injected on deploy.
+async function signedInUser(authorization: string | null): Promise<string | null> {
+  const m = /^Bearer\s+(\S+)$/i.exec(authorization || "");
+  if (!m) return null;
+  const base = Deno.env.get("SUPABASE_URL") || "";
+  const key = Deno.env.get("SUPABASE_ANON_KEY") || "";
+  if (!base || !key) return null;
+  try {
+    const res = await fetch(base.replace(/\/$/, "") + "/auth/v1/user", {
+      headers: { "Authorization": "Bearer " + m[1], "apikey": key },
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) return null;
+    const user = await res.json().catch(() => null);
+    return user && typeof user.id === "string" && user.id ? user.id : null;
+  } catch {
+    return null;
+  }
 }
 
 const MAX_BYTES = 3 * 1024 * 1024;
@@ -245,6 +273,9 @@ Deno.serve(async (req: Request) => {
   }
   if (req.method !== "POST") {
     return jsonResponse({ ok: false, error: "method_not_allowed" }, 405, origin);
+  }
+  if (!(await signedInUser(req.headers.get("authorization")))) {
+    return jsonResponse({ ok: false, error: "sign_in_required" }, 401, origin);
   }
 
   let body: { url?: unknown };
