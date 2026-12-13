@@ -2,13 +2,17 @@
    Source: https://registry.npmjs.org/@supabase/supabase-js/-/supabase-js-2.112.4.tgz
    SHA1: a9f987cced71b7a4dda52d37f915a31c6fa265c9
    License: MIT — see SUPABASE-JS-LICENSE.txt
-   Vendored (C-I3 / F-I2, VOC/VOA Kaizen audit): the sign-in SDK previously
+   Vendored (F-I2 / C-I3, VOC/VOA Kaizen audit): the sign-in SDK previously
    loaded from cdn.jsdelivr.net, which sw.js cannot precache (cross-origin),
    so offline sign-in failed every time regardless of whether the device had
-   ever been online. This file is same-origin and precached automatically by
-   tools/build-sw.py (it scans every top-level .js file — no lazy-asset split
-   exists in this repo's build-sw.py, unlike 4-Weeks-to-Open-'s), so once a
-   device has installed the app shell once, sign-in works offline too.
+   ever been online. This file is same-origin and cached by each app's
+   service worker (in 4-Weeks-to-Open-, on first use: tools/build-sw.py's
+   LAZY_ASSETS), so once a device has loaded it once while online, sign-in
+   works offline too. Shared, byte-identical, with Mikes-Cookbook (fleet audit
+   FLEET-F2-007): update it here and run tools/sync-shared-modules.py.
+   mc-supabase.js loads it lazily
+   (script-injection on demand, not a page-wide <script> tag) so pages that
+   never touch auth don't parse 212KB for nothing.
    To update: bump the version above, re-download, re-verify the SHA1 against
    npm's registry metadata, and diff-review before committing — this is
    third-party code running with full page privileges. */

@@ -195,7 +195,7 @@ decisions on record; they win over anything here.
 | `diagnostics.html` | Device Check — the real-device self-test CI can't do (install, SW, offline, storage, sync) |
 | `quick-tour.html` / `quick-tour-full.html` / `quick-tour-overview.html` | Standalone, cookbook-styled walkthroughs of the app's features (Smart Week, Time Check, sub-tabs, etc.); not linked from the shell nav, used for… |
 | `quick-tour-data.js` / `quick-tour.css` | The tour's content and its look, extracted so two pages can share them |
-| `mc-pdf.js` | A self-contained PDF writer behind the Executive Summary's Export PDF button (no library) |
+| `mc-pdf.js` | A self-contained PDF writer behind the Executive Summary's Export PDF button (no library). Byte-identical to 4-Weeks-to-Open- — edit there |
 | `features.js` | The feature registry (`MC_FEATURES`); `check-tour-coverage.js` fails if an entry has no Quick Tour mention |
 | `recipes-index.js` / `recipes-detail-NN.js` | Generated — never hand-edit |
 | `tools/build-sw.py` | Regenerates `sw.js`'s precache list and (optionally) bumps the cache version |
@@ -236,7 +236,8 @@ decisions on record; they win over anything here.
   `recipes-detail-NN.js` (`tools/build-data.js`); `sw.js`'s `CACHE_URLS`
   (`tools/build-sw.py`); `tracker-foodapi.js`/`tracker-calc.js`/
   `tracker-barcode.js`, `mc-bridge.js`, `mc-install.js`, `mc-backup-status.js`,
-  `tools/test-mc-bridge.js` (edited in 4-Weeks-to-Open-, drift-gated in CI).
+  `tools/test-mc-bridge.js`, `mc-pdf.js`, `supabase-vendor.js` (edited in
+  4-Weeks-to-Open-, drift-gated in CI).
 - **Sign-in is copied, not shared whole (#181):** the sign-in functions in
   `mc-supabase.js` and `mc-account.js` match 4-Weeks-to-Open-'s, and
   `tools/check-auth-parity.js` fails CI when they drift. Change them there first.

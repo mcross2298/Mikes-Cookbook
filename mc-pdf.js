@@ -1,25 +1,26 @@
 /* PDF export — a self-contained writer, behind the Executive Summary's
-   "Export PDF" button.
+   "Export PDF" button. Shared, byte-identical, with Mikes-Cookbook (fleet
+   audit FLEET-F2-007): edit it here and run tools/sync-shared-modules.py;
+   the Cookbook's CI fails on a copy that drifted.
 
-   No library, no build step, no npm — the same constraint as the rest of the
-   repo. It writes PDF 1.4 by hand using the two Core-14 fonts every reader
-   already has, so nothing is embedded and nothing is fetched, and it works
-   offline from the service worker's cache like any other page asset.
+   No library, no build step, no bundler. It writes PDF 1.4 by hand using the
+   two Core-14 fonts every reader already has, so nothing is embedded and
+   nothing is fetched, and it works offline from the service worker's cache
+   like any other asset.
 
    The content is read off the LIVE DOM rather than re-described here: the
-   Executive Summary is hand-authored prose that changes whenever the app does
-   (CLAUDE.md's Documentation currency rule), and a second copy of it in a
-   generator is exactly the drift that rule exists to prevent. Anything marked
-   .no-pdf is skipped.
+   Executive Summary (quick-tour-overview.html in both apps) is hand-authored
+   prose that changes whenever the app does (each repo's Documentation
+   currency rule), and a second copy of it inside a generator is exactly the
+   drift that rule exists to prevent. Anything marked .no-pdf is skipped.
 
    Emoji and other characters outside WinAnsi are folded or dropped (see FOLD)
-   — this app's copy is full of them, and a dropped glyph is preferable to a
-   byte a reader rejects. Cooking Mode, timers and the tracker are untouched by
-   any of this.
+   — both apps' copy is full of them, and a dropped glyph is preferable to a
+   byte a reader rejects.
 
-   MCPDF.fromElement(el, opts).build(label) -> a PDF string
-   MCPDF.download(pdfString, filename)      -> saves it
-   MCPDF.save(el, opts)                     -> both, the usual call. */
+   MC_PDF.fromElement(el, opts).build(label) -> a PDF string
+   MC_PDF.download(pdfString, filename)      -> saves it
+   MC_PDF.save(el, opts)                     -> both, the usual call. */
 (function () {
   'use strict';
 
@@ -400,5 +401,5 @@
     download(doc.build(opts.footer || opts.title || ''), opts.filename || 'export');
   }
 
-  window.MCPDF = { create: create, fromElement: fromElement, download: download, save: save, fold: fold };
+  window.MC_PDF = { create: create, fromElement: fromElement, download: download, save: save, fold: fold };
 })();
