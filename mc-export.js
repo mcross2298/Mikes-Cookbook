@@ -86,7 +86,22 @@
   // The two key patterns this app owns. Anything else in localStorage —
   // notably the workout app's mc_activity / mc_workout_log_v1, which this app
   // only ever consumes read-only — is not ours to export or restore.
+  //
+  // Fleet audit C-DATA-003 / C-S3-005: a few mc-cookbook: keys describe this
+  // device, not the cook's data, and a backup must not carry them to another
+  // one — a restore reopened the sign-in code box for the backup's email and
+  // switched owner mode on. They are never exported, never restored from a
+  // file, and a restore leaves this device's own copies alone.
+  // (A function, not a var: the node export above runs before any var here
+  // is assigned.)
+  function isDeviceOnly(k) {
+    return k === 'mc-cookbook:authCodePending' ||   // sign-in code on its way (mc-account.js)
+           k === 'mc-cookbook:owner' ||             // owner mode unlocked on this device
+           k === 'mc-cookbook:__diag' ||            // Device Check's storage probe
+           k === 'mc-cookbook:tour-done';           // retired; read by nothing (C-TOUR-001)
+  }
   function isOwnKey(k) {
+    if (isDeviceOnly(k)) return false;
     return k === 'mc_macros_v1' || String(k).indexOf('mc-cookbook:') === 0;
   }
 

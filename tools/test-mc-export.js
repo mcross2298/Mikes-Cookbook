@@ -115,11 +115,30 @@ ok('isOwnKey: unrelated keys are NOT ours', !X.isOwnKey('unrelated_key'));
 
 // ---- v2 is a true replace: stale keys not in the file are cleared ---------
 {
-  const dest = memStore({ 'mc-cookbook:favorites': '["stale"]', 'mc-cookbook:owner': '1' });
+  const dest = memStore({ 'mc-cookbook:favorites': '["stale"]', 'mc-cookbook:pantry': '["salt"]' });
   const p = { app: 'mikes-cookbook', version: 2, data: { 'mc-cookbook:favorites': '["fresh"]' } };
   X.restorePayload(p, dest);
   eq('v2: file value replaces the device value', dest.getItem('mc-cookbook:favorites'), '["fresh"]');
-  ok('v2: owned key absent from the file is cleared', dest.getItem('mc-cookbook:owner') === null);
+  ok('v2: owned key absent from the file is cleared', dest.getItem('mc-cookbook:pantry') === null);
+}
+
+// ---- device-only keys never travel in a backup (fleet audit C-DATA-003) --
+{
+  const ONLY = ['mc-cookbook:authCodePending', 'mc-cookbook:owner', 'mc-cookbook:__diag', 'mc-cookbook:tour-done'];
+  const src = memStore({ 'mc-cookbook:favorites': '["a"]', 'mc-cookbook:authCodePending': '{"email":"x@example.com","t":1}',
+    'mc-cookbook:owner': '1', 'mc-cookbook:__diag': 'probe', 'mc-cookbook:tour-done': '1' });
+  const p = X.buildPayload(src);
+  ok('device-only: none is exported', ONLY.every((k) => !(k in p.data)), Object.keys(p.data).join(','));
+  ok('device-only: the cook\'s data still is', p.data['mc-cookbook:favorites'] === '["a"]');
+  const dest = memStore({ 'mc-cookbook:owner': '1', 'mc-cookbook:authCodePending': '{"email":"me@example.com","t":2}' });
+  X.restorePayload({ app: 'mikes-cookbook', version: 2, data: { 'mc-cookbook:favorites': '["b"]',
+    'mc-cookbook:authCodePending': '{"email":"x@example.com","t":1}' } }, dest);
+  eq('device-only: a v2 restore keeps this device\'s owner mode', dest.getItem('mc-cookbook:owner'), '1');
+  eq('device-only: and its own pending sign-in, not the file\'s',
+    dest.getItem('mc-cookbook:authCodePending'), '{"email":"me@example.com","t":2}');
+  const fresh = memStore();
+  X.restorePayload({ app: 'mikes-cookbook', version: 2, data: { 'mc-cookbook:favorites': '["b"]', 'mc-cookbook:owner': '1' } }, fresh);
+  ok('device-only: an old file that carries owner mode does not switch it on', fresh.getItem('mc-cookbook:owner') === null);
 }
 
 // ---- v1 (old cookbook-home.js): same raw-string shape, narrower key set ---
