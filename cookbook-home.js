@@ -4816,6 +4816,7 @@
         return MC_SB.callFunction("fetch-recipe-source", { url: raw });
       }).then(function (result) {
         if (!result) return; // sign-in prompt already shown
+        if (!result.ok && result.error === "sign_in_required") { showSignInNeeded(); return; }
         if (!result.ok) { showError(importErrorMessage(result.error)); return; }
         var parsed = window.MCImport && MCImport.parseFromHTML(result.html, result.finalUrl || raw);
         if (!parsed || !parsed.ok) {

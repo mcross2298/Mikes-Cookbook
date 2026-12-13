@@ -86,6 +86,8 @@ const STRIPS = [
   ['async function safeFetchHtml(\n  startUrl: URL,\n): Promise<{ ok: true; html: string; finalUrl: string } | { ok: false; reason: string }> {',
    'async function safeFetchHtml(startUrl) {', 1],
   ['let res: Response;', 'let res;', 1],
+  ['async function signedInUser(authorization: string | null): Promise<string | null> {',
+   'async function signedInUser(authorization) {', 1],
   ['let next: URL;', 'let next;', 1],
   ['const chunks: Uint8Array[] = [];', 'const chunks = [];', 1],
 ];
@@ -465,6 +467,56 @@ const PUBLIC_DNS = {
   ok('5g. a lookalike prefix is refused', A('https://evil-mcross2298.github.io') === false);
   ok('5h. localhost as a subdomain of something else is refused',
     A('http://localhost.evil.com') === false);
+}
+
+/* ── 6. signed-in cooks only (fleet audit C-S3-003) ──────────────────────── */
+// verify_jwt passes the public anon key, so the handler must ask Auth whose
+// token it is. The real signedInUser() body runs against a fake Auth.
+{
+  const fn = lift(STRIPPED, 'async function signedInUser(');
+  assertNoAnnotations(fn);
+  // The handler must call it before reading the body.
+  const serve = SRC.slice(SRC.indexOf('Deno.serve('));
+  const gate = serve.indexOf('signedInUser(req.headers.get("authorization"))');
+  ok('6a. the handler checks the caller before it reads a URL',
+    gate > 0 && gate < serve.indexOf('await req.json()') && /sign_in_required" }, 401/.test(serve));
+  function run(auth, env, reply) {
+    const seen = [];
+    const sb = {
+      RegExp, JSON, Promise,
+      AbortSignal: { timeout: () => ({}) },
+      Deno: { env: { get: (k) => env[k] } },
+      fetch: async (url, init) => {
+        seen.push({ url, init });
+        if (reply instanceof Error) throw reply;
+        return { ok: reply.status >= 200 && reply.status < 300,
+          json: async () => { if (reply.body === undefined) throw new Error('no body'); return reply.body; } };
+      }
+    };
+    vm.createContext(sb);
+    vm.runInContext(fn + '\nthis.__f = signedInUser;', sb);
+    return sb.__f(auth).then((r) => ({ r, seen }));
+  }
+  const ENV = { SUPABASE_URL: 'https://proj.supabase.example/', SUPABASE_ANON_KEY: 'anon-key' };
+  const t = async () => {
+    let x = await run('Bearer user-token', ENV, { status: 200, body: { id: 'u-1', aud: 'authenticated' } });
+    eq('6b. a real session is let through', x.r, 'u-1');
+    eq('6c. Auth is asked at /auth/v1/user with the caller\'s token', [x.seen[0].url, x.seen[0].init.headers.Authorization, x.seen[0].init.headers.apikey],
+      ['https://proj.supabase.example/auth/v1/user', 'Bearer user-token', 'anon-key']);
+    x = await run('Bearer anon-key', ENV, { status: 401, body: { msg: 'invalid claim: missing sub claim' } });
+    eq('6d. the anon key is refused (Auth has no user for it)', x.r, null);
+    x = await run(null, ENV, { status: 200, body: { id: 'u-1' } });
+    eq('6e. no Authorization header is refused without calling Auth', [x.r, x.seen.length], [null, 0]);
+    x = await run('Basic abc', ENV, { status: 200, body: { id: 'u-1' } });
+    eq('6f. a non-Bearer header is refused', x.r, null);
+    x = await run('Bearer t', ENV, new Error('network'));
+    eq('6g. Auth unreachable fails closed', x.r, null);
+    x = await run('Bearer t', ENV, { status: 200, body: {} });
+    eq('6h. a 200 with no user id fails closed', x.r, null);
+    x = await run('Bearer t', {}, { status: 200, body: { id: 'u-1' } });
+    eq('6i. missing env fails closed', [x.r, x.seen.length], [null, 0]);
+  };
+  t().catch((e) => { fail++; console.error('::error::section 6 threw: ' + e.message); });
 }
 
 /* ── done ───────────────────────────────────────────────────────────────── */
