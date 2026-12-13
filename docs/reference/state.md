@@ -152,11 +152,41 @@ starts from a true list:
   workout app keeps its own (`mc_auth_code_pending`).
 - `mc-cookbook:owner` — `"1"` when owner mode is unlocked (`?owner=1`, or five
   taps on the "Mike's" eyebrow). Gates the Mike's Favorites editing toolbar.
+  **Device-local:** not exported, and a restore neither sets nor clears it
+  (`mc-export.js` `isDeviceOnly()`, fleet audit C-DATA-003); a backup used to
+  switch owner mode on wherever it was restored.
 - `mc-cookbook:mikesFavorites:draft` — owner-mode local draft of
   `MIKES_FAVORITES` before it's copied out and committed. Owner-only.
 - `mc-cookbook:lastScreen` — `sessionStorage`, not localStorage: the shell
   screen to return to from `recipe.html`/`collection.html`'s Home button.
 - `mc-cookbook:cookfont` — Cooking Mode font-size preference (`cookbook.js`).
+- `mc-cookbook:countermode` — `"1"`/`"0"`, Cooking Mode's high-contrast
+  counter toggle (`cookbook.js`). A per-device preference: not synced. It is
+  in the backup, which restores it with the rest of this app's settings.
+- `mc-cookbook:timeline` — the Multi-Dish Cook Timeline's dishes and target
+  time (`mc-timeline.js`), so closing the app mid-cook restores it. Not
+  synced: a cook in progress belongs to the phone in the kitchen. In the backup.
+- `mc-cookbook:__diag` — Device Check's write-and-read storage probe
+  (`diagnostics.html`), removed straight after. Device-local and never in a
+  backup (`isDeviceOnly()`).
+- `mc-cookbook:tour-done` — retired (fleet audit C-TOUR-001/006); nothing
+  writes or reads it. A device that still holds it keeps it out of backups.
+
+Keys this app uses outside its own prefix, so never in its backup (fleet audit
+C-DATA-005 / C-S3-005 found them undocumented):
+
+- `mc_macros_v1` — the tracker, shared with MC Training on purpose (see the
+  `mc-sync.js` row). The one non-prefixed key this app does back up.
+- `mc_workout_log_v1`, `mc_activity` — MC Training's, read here and pulled
+  read-only by `mc-sync.js` (see `mc-cookbook-consume-marks` above).
+- `mc_device_id` — a random id `mc-sync.js` tags this device's pushes with.
+  Shared with MC Training on the same origin; device-local.
+- `mc_foodapi_cache_v1` — `tracker-foodapi.js`'s cache of food lookups.
+  Regenerable from the network; device-local.
+- `mc_sync_reloaded` — `sessionStorage`: set by `mc-sync.js` so a pull that
+  changed data reloads the page once, not in a loop; cleared on sign-out.
+- `sb-<project-ref>-auth-token` — the Supabase SDK's own session. Never synced
+  or exported; signing out clears it.
 - `mc-cookbook:tracker:v1` — **legacy.** One-time migration source for
   `mc_macros_v1`; `tracker-store.js` reads it once and moves the data. Slated
   for removal (audit C-14) — shipped 2026-07-08, safe to delete
