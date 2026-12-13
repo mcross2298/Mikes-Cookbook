@@ -335,8 +335,11 @@ if (jsErrors.length) {
    all clear the floor (see quick-tour.css / quick-tour-overview.html). A
    ratchet only means something if it is actually ratcheted when work lands.
    Lowered 62 -> 59 by #168 (main measured 60; #168 fixed the shell's 43px
-   "Plan my week" button). */
-const KNOWN_FAILURES = 59;
+   "Plan my week" button).
+   Lowered 59 -> 8 by fleet audit C-PLAT-003 (main measured 55): the back
+   links, banner dismiss, Home's top-bar chips, the floating Home/Back pills,
+   the tracker's search bar and icons, and the segmented toggles and chips. */
+const KNOWN_FAILURES = 8;
 
 const unique = [...new Set(failures)];
 console.log(`check-a11y: ${unique.length} touch-target problem(s) across ${routes.length} routes ` +

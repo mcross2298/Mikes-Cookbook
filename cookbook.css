@@ -939,7 +939,7 @@ body {
    positioning context (sticky counts), so this just needs top/right. */
 .home-search-btn {
   position: absolute; top: calc(20px + env(safe-area-inset-top)); right: 20px; z-index: 21;
-  width: 40px; height: 40px; border-radius: 50%;
+  width: 44px; height: 44px; border-radius: 50%;
   display: flex; align-items: center; justify-content: center;
   background: var(--bg-elev); border: 1px solid var(--line-dark);
   color: var(--on-dark); font-size: 16px; cursor: pointer;
@@ -955,7 +955,7 @@ body {
    topbar buttons (search 20px, account 68px, workout 116px) its own slot. */
 .home-workout-btn {
   position: absolute; top: calc(20px + env(safe-area-inset-top)); right: 116px; z-index: 21;
-  width: 40px; height: 40px; border-radius: 50%;
+  width: 44px; height: 44px; border-radius: 50%;
   display: flex; align-items: center; justify-content: center;
   background: var(--bg-elev); border: 1px solid var(--line-dark);
   color: var(--on-dark); font-size: 16px; cursor: pointer; text-decoration: none;
@@ -1152,7 +1152,7 @@ body {
 .today-macro-track { display: block; height: 3px; border-radius: 2px; background: rgba(255,255,255,0.10); overflow: hidden; }
 .today-macro-fill { display: block; height: 100%; background: var(--accent); border-radius: 2px; }
 .today-tracker-link {
-  display: inline-block; margin-top: 14px; font-size: 12.5px; font-weight: 800;
+  display: inline-flex; align-items: center; min-height: 48px; margin-top: 2px; font-size: 12.5px; font-weight: 800;
   color: var(--accent); text-decoration: none;
 }
 /* Multi-Dish Cook Timeline Synchronizer entry point (roadmap §2.3). */
@@ -1335,6 +1335,7 @@ body {
   flex: 0 0 auto; appearance: none; cursor: pointer; font-family: inherit;
   background: transparent; border: 0; color: var(--on-dark-dim);
   font-size: 15px; line-height: 1; padding: 4px 2px;
+  min-width: 48px; min-height: 48px; margin: -12px -14px -12px 0;
 }
 
 .home-backup { padding: 8px 20px 30px; }
@@ -1367,7 +1368,7 @@ body {
   position: fixed; right: 16px; z-index: 50;
   bottom: calc(16px + env(safe-area-inset-bottom));
   display: inline-flex; align-items: center; gap: 7px;
-  padding: 11px 16px; border-radius: 999px; text-decoration: none;
+  padding: 11px 16px; border-radius: 999px; text-decoration: none; min-height: 48px;
   background: rgba(var(--chrome-rgb),0.96); color: var(--on-dark);
   border: 1px solid var(--line-dark);
   font-size: 13px; font-weight: 800; letter-spacing: 0.03em;
@@ -1383,7 +1384,7 @@ body {
   position: fixed; left: 16px; z-index: 50;
   bottom: calc(16px + env(safe-area-inset-bottom));
   display: inline-flex; align-items: center; gap: 7px;
-  padding: 11px 16px; border-radius: 999px; cursor: pointer;
+  padding: 11px 16px; border-radius: 999px; cursor: pointer; min-height: 48px;
   background: rgba(var(--chrome-rgb),0.96); color: var(--on-dark);
   border: 1px solid var(--line-dark); font-family: inherit;
   font-size: 13px; font-weight: 800; letter-spacing: 0.03em;
@@ -1527,6 +1528,15 @@ body.cooking .back-fab { display: none; }
 .col-back { display: inline-flex; align-items: center; gap: 6px; text-decoration: none;
   color: var(--on-dark-dim); font-size: 13px; font-weight: 700; margin-bottom: 12px; }
 .col-back:active { color: var(--on-dark); }
+/* Fleet audit C-PLAT-003: the back links were text-sized (‹ Home 46x16,
+   ‹ Recipes 59x20, ‹ Back 43x21). Same invisible centered floor as the
+   Phase 3 controls below; nothing interactive sits within 16px of them. */
+.col-back, .r-back { position: relative; }
+.col-back::before, .r-back::before {
+  content: ""; position: absolute; top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  width: 100%; height: 100%; min-width: 48px; min-height: 48px;
+}
 /* The shell uses <button class="col-back"> for in-page back (Categories /
    Favorites); strip the native button chrome so it matches the link form. */
 button.col-back { appearance: none; -webkit-appearance: none;
@@ -2951,3 +2961,9 @@ button, a, input, select, textarea, [role="button"], .check-row {
 .kitchen-top { margin: 12px 0 0; font-size: 13px; color: var(--on-dark); }
 .kitchen-note, .kitchen-empty { margin: 10px 0 0; font-size: 12px; color: var(--on-dark-dim); line-height: 1.45; }
 .kitchen-empty { margin: 0; font-size: 13px; }
+
+/* Fleet audit C-PLAT-003: text-sized controls given the 44px floor the
+   a11y gate measures. Height only: each sits in a row whose horizontal
+   spacing is already set, so nothing moves sideways or overlaps. */
+.serving-opt, .pantry-filter-toggle, .recipe-cat-chip, .backup-banner-cta,
+.autodraft-use, .autodraft-regen, .autodraft-dismiss { min-height: 44px; }

@@ -35,7 +35,7 @@
     if (document.getElementById('mcAcctStyles')) return;
     var css =
       '.home-account-btn{position:absolute;top:calc(20px + env(safe-area-inset-top));right:68px;z-index:21;' +
-        'width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;' +
+        'width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;' +
         'background:var(--bg-elev);border:1px solid var(--line-dark);color:var(--on-dark);' +
         'font-size:13px;font-weight:800;cursor:pointer;transition:transform var(--dur-fast) var(--ease-out);}' +
       '.home-account-btn:active{transform:scale(0.92);}' +
