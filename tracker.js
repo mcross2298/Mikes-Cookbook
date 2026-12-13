@@ -1026,7 +1026,7 @@
       ".ckt-toolbar{display:flex;align-items:center;justify-content:space-between;margin:4px 2px 12px;}" +
       ".ckt-toolbar-date{font-size:15px;font-weight:800;color:var(--on-dark);}" +
       ".ckt-toolbar-actions{display:flex;gap:8px;}" +
-      ".ckt-ico{width:38px;height:38px;border-radius:11px;border:1px solid var(--line-dark);background:var(--bg-elev);" +
+      ".ckt-ico{width:44px;height:44px;border-radius:11px;border:1px solid var(--line-dark);background:var(--bg-elev);" +
         "color:var(--on-dark);font-size:16px;cursor:pointer;font-family:inherit;display:flex;align-items:center;justify-content:center;}" +
       /* calendar (on dark page) */
       ".ckt-cal{display:flex;align-items:center;gap:2px;margin-bottom:14px;}" +
@@ -1055,10 +1055,10 @@
       ".ckt-sum-exp{flex:0 0 auto;color:var(--ink-dim);font-size:20px;font-weight:800;line-height:1;}" +
       /* find bar (cream) */
       ".ckt-find{display:flex;align-items:center;gap:9px;background:var(--surface);border:1px solid var(--line);" +
-        "border-radius:var(--r-md);padding:10px 12px;margin-bottom:16px;}" +
+        "border-radius:var(--r-md);padding:2px 12px;margin-bottom:16px;}" +
       ".ckt-find-ic{font-size:14px;}" +
-      ".ckt-find-txt{flex:1;text-align:left;background:none;border:none;color:var(--ink-dim);font-size:14px;cursor:pointer;font-family:inherit;padding:0;}" +
-      ".ckt-find-scan{width:34px;height:34px;border-radius:9px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);font-size:15px;cursor:pointer;font-family:inherit;}" +
+      ".ckt-find-txt{flex:1;text-align:left;background:none;border:none;color:var(--ink-dim);font-size:14px;cursor:pointer;font-family:inherit;padding:0;min-height:48px;}" +
+      ".ckt-find-scan{width:44px;height:44px;border-radius:9px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);font-size:15px;cursor:pointer;font-family:inherit;}" +
       /* "fits your remaining macros" (today only) */
       ".ckt-fit{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md);padding:12px 14px;margin-bottom:16px;}" +
       ".ckt-fit-head{font-size:11px;font-weight:800;letter-spacing:0.1em;text-transform:uppercase;color:var(--ink-dim);margin-bottom:10px;}" +

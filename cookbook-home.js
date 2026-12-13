@@ -1912,9 +1912,10 @@
       return (todaysName ? esc(todaysName) + " today" : "You trained today") +
         " — plan meals that fuel the recovery. A protein-forward day's ready when you are.";
     }
-    var streak = MCBridge.recentActivity().streak;
+    var act = MCBridge.recentActivity();
+    var streak = act.streak;
     if (streak >= 3) {
-      return "🔥 " + streak + "-day training streak — keep the fuel matching the work. Plan today's meals.";
+      return "🔥 " + streak + "-" + (act.streakUnit || "day") + " training streak — keep the fuel matching the work. Plan today's meals.";
     }
     return null;
   }
