@@ -62,9 +62,9 @@
   function recipeCard(r, opts) { return MCCards.recipeCard(r, opts); }
 
 
-  // Recipe cards have no photography — recipes-data.js has no image field,
-  // and the detail page's own cover photo is opt-in/user-uploaded, so most
-  // cards never get one. A deterministic (same recipe → same pattern every
+  // Most recipe cards have no photo: an authored `photo` field, a cook's
+  // cover or a cook-log photo (MCCards.photoFor()) is rare, so most cards
+  // never get one. A deterministic (same recipe → same pattern every
   // render) subtle texture over the existing accent band gives each card
   // some visual distinction beyond "same tile, different title," without a
   // photo pipeline. Four patterns is enough variety to read as "textured,"
@@ -2014,7 +2014,7 @@
     var card = el("div", "kitchen-card");
     if (!s.cooksAll && !s.trainDays30 && !s.weeksSaved) {
       card.appendChild(el("p", "kitchen-empty",
-        "Nothing logged yet. Tap Log on a planned meal, or I Cooked This on a recipe, and your numbers show up here. They stay on this device."));
+        "Nothing logged yet. Tap Log on a planned meal, or I Cooked This on a recipe, and your numbers show up here. They stay on this device, and in your account if you sign in."));
       box.appendChild(card);
       return box;
     }

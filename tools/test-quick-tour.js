@@ -89,7 +89,7 @@ const APP_SRC = [
 // Labels rendered by the TOUR ITSELF, not by the app — its own pager controls
 // and its live-demo affordance. Small, explicit, and each one verifiable in
 // quick-tour.html rather than in the app.
-const TOUR_OWN = new Set(['Next →', 'Open it', 'Skip']);
+const TOUR_OWN = new Set(['Next →', 'Try it now', 'Skip']);
 const TOUR_HTML = read('quick-tour.html') + read('quick-tour-data.js');
 
 function decode(s) {

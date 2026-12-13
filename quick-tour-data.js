@@ -21,7 +21,7 @@
       narration:"Welcome in. Everything lives one or two taps from Home — browse recipes, scale a dish to any serving count, see the macros, plan your week, and even track what you eat. Swipe or tap Next and I'll walk you through it.",
       steps:[
         {tx:"Use <span class='tap'>Next →</span> / <b>← Back</b> below, the dots, or swipe left/right."},
-        {tx:"Tap any <span class='tap'>Open it</span> card to jump straight into the real screen and try it live."},
+        {tx:"Tap a <span class='tap'>Try it now</span> card, where a step has one, to jump straight into the real screen and try it live."},
         {tx:"Rather read it all at once? <b>The whole tour — every step on one page</b> is linked at the top, and the <b>Executive Summary</b> beside it exports to PDF."},
       {tx:"Hit <b>Skip</b> anytime — relaunch this tour from the <b>Quick Tour</b> card on Home whenever you like."}
       ]
@@ -65,7 +65,7 @@
       title:"Scale any recipe to your servings",
       tagline:"Cooking for one or feeding six? The serving stepper rescales every ingredient quantity on the fly — from 1 up to 12.",
       scene:{glyph:'🔢',caption:'Serving stepper − / + → ingredients rescale · macros stay per-serving',glow:'rgba(200,122,83,0.16)'},
-      narration:"Open any recipe and look at the header: a serving stepper. Most recipes are written out at 2 and 4 servings; a batch dish like a whole cheesecake is written at its own yield instead. Tap minus or plus and any other count — anywhere from 1 to 12 — is scaled live from whichever amounts that recipe actually ships with. Every ingredient quantity updates instantly. Macros are listed per single serving, so those stay constant no matter how many you're cooking for.",
+      narration:"Open any recipe and look at the header: a serving stepper. Many recipes are written out at 2 and 4 servings; the rest ship one yield, like a whole cheesecake or a single serving. Tap minus or plus and any other count — anywhere from 1 to 12 — is scaled live from whichever amounts that recipe actually ships with. Every ingredient quantity updates instantly. Macros are listed per single serving, so those stay constant no matter how many you're cooking for.",
       steps:[
         {tx:"Open a recipe, then find the <b>serving stepper</b> in the header."},
         {tx:"Tap <span class='tap'>−</span> / <span class='tap'>+</span> to set your serving count (1–12)."},
@@ -175,11 +175,11 @@
       title:"Install & cook offline",
       tagline:"Mike's Cookbook is a PWA — add it to your home screen and it works at the counter with zero signal.",
       scene:{glyph:'📲',caption:'Add to Home Screen → full-screen → works offline',glow:'rgba(200,122,83,0.16)'},
-      narration:"Last thing. This app installs. From your browser's Share menu, tap Add to Home Screen — it launches full-screen like a native app, and once cached it runs offline. Flaky kitchen Wi-Fi won't stop you: your recipes, scaling, grocery lists and macros keep working. When there's an update, a small banner taps you to refresh.",
+      narration:"Last thing. This app installs. From your browser's Share menu, tap Add to Home Screen — it launches full-screen like a native app, and once cached it runs offline. Flaky kitchen Wi-Fi won't stop you: your recipes, scaling, grocery lists and macros keep working. When there's an update, it installs itself: a brief “Updating…” note, then the page reloads onto the new version, never in the middle of Cooking Mode.",
       steps:[
         {tx:"Open your browser's <b>Share</b> menu and tap <span class='tap'>Add to Home Screen</span>."},
         {tx:"Launch from the icon — it opens <b>full-screen, no browser bar</b>."},
-        {tx:"Cook <b>offline</b>; tap the <b>update</b> banner whenever it appears."}
+        {tx:"Cook <b>offline</b>; updates install themselves, with a brief <b>Updating…</b> note."}
       ],
       tip:"Your favorites, plan, check-offs and tracker logs are saved <b>on your device</b> — private and instant."
     },
@@ -256,6 +256,6 @@
      button: quick-tour-full.html renders the same slides and has no
      markDone() of its own, so finishing there recorded nothing (fleet audit
      C-TOUR-005). */
-  function markDone(){ try{ localStorage.setItem('mc-cookbook:tourSeen','1'); }catch(e){} }
+  function markDone(){ try{ localStorage.setItem('mc-cookbook:tourSeen','1'); }catch(e){} try{ sessionStorage.removeItem('mc-cookbook:tourStep'); }catch(e){} }
   window.MC_TOUR = { SLIDES: SLIDES, slideBodyHTML: slideBodyHTML, markDone: markDone };
 })();

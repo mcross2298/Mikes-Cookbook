@@ -78,7 +78,11 @@ var SLIDES = (window.MC_TOUR && MC_TOUR.SLIDES) || [];
 // The same key Home's first-launch banner reads (cookbook-home.js
 // TOUR_SEEN_KEY): finishing or skipping the tour, however it was opened,
 // stops that nudge (fleet audit C-TOUR-001; tour-done had no reader, C-TOUR-006).
-var idx=0, seen=new Set([0]);
+// The step you're on survives a reload, this tab only (fleet audit C-TOUR-002).
+var STEP_KEY='mc-cookbook:tourStep';
+function savedStep(){ try{ var n=parseInt(sessionStorage.getItem(STEP_KEY),10); return (n>=0&&n<SLIDES.length)?n:0; }catch(e){ return 0; } }
+var idx=savedStep(), seen=new Set();
+for(var _s=0;_s<=idx;_s++) seen.add(_s);
 var deck=document.getElementById('deck');
 var dotsWrap=document.getElementById('dots');
 
@@ -114,6 +118,7 @@ function update(){
     d.classList.toggle('active',i===idx);
     d.classList.toggle('seen',i!==idx && seen.has(i));
   });
+  try{ sessionStorage.setItem(STEP_KEY,String(idx)); }catch(e){}
   var pct=Math.round(((idx+1)/SLIDES.length)*100);
   document.getElementById('progFill').style.width=pct+'%';
   document.getElementById('pmStep').textContent='Step '+(idx+1);
@@ -155,5 +160,6 @@ document.addEventListener('keydown',function(e){
 
 render();
 </script>
+<script src="cookbook-sw.js"></script>
 </body>
 </html>

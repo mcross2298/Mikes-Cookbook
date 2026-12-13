@@ -61,7 +61,7 @@
   }
 
 
-  // Recipe cards have no photography — see cookbook-home.js's matching
+  // Most recipe cards have no photo — see cookbook-home.js's matching
   // cardPatternFor() for the full rationale. Deterministic per recipe_id so
   // the same card always gets the same texture, not a reshuffle on repaint.
   // Desyncs the ported category-card sheen sweep (see .rc-sheen) so a grid

@@ -5,12 +5,12 @@
    page (replaces the per-page inline registration snippets).
 
      • First install  → "Ready to use offline" confirmation (auto-dismiss).
-     • New version     → "Update available · Refresh" toast. Tapping Refresh
-                         tells the waiting worker to activate, then reloads once
-                         it takes control.
+     • New version     → a brief "Updating…" toast. sw.js skipWaiting()s on
+                         install, so the new worker takes control by itself and
+                         controllerchange reloads the page (deferred while
+                         Cooking Mode is on). There is nothing to tap.
 
-   Controlled-update flow: sw.js no longer skipWaiting()s on install, so a new
-   version waits until the user opts in here. No framework, no build step.
+   No framework, no build step.
    ========================================================================== */
 (function () {
   "use strict";

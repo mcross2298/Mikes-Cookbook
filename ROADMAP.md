@@ -1663,8 +1663,12 @@ To close it:
 5. **The clear-back-to-unquantified case** (a known, documented limitation, not a bug to chase):
    clearing a staple's amount on one device does NOT propagate as a removal to the other. This used
    to read "the same limitation `stringSet` already has" — that is no longer true. Re-audit critical
-   gap #01 gave the three set-shaped stores real removal propagation via `mc-setlog.js`, so
-   `:pantryqty` is now the *only* store carrying this limitation. Fixing it the same way is real
+   gap #01 gave the three set-shaped stores real removal propagation via `mc-setlog.js`, and fleet
+   audit C-S3-002 did the same for the meal plan, custom items, your recipes, saved weeks and the
+   cook log (`RECORD_KINDS` in `mc-sync.js`). Two stores still carry this limitation: `:pantryqty`,
+   and `:mealplan:macrohistory`, where un-logging a planned meal removes its entry on this device
+   only and another device brings it back (it is not in `RECORD_KINDS`; open item, fleet audit
+   C-S4-003). Fixing `:pantryqty` the same way is real
    work rather than a follow-on: it needs an equivalent "cleared" state, since the entry's absence
    is what currently means unquantified. Confirm the old amount still shows on the other device so
    this doesn't get "discovered" as a surprise later.

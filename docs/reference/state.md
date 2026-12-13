@@ -159,6 +159,9 @@ starts from a true list:
   `MIKES_FAVORITES` before it's copied out and committed. Owner-only.
 - `mc-cookbook:lastScreen` — `sessionStorage`, not localStorage: the shell
   screen to return to from `recipe.html`/`collection.html`'s Home button.
+- `mc-cookbook:tourStep` — `sessionStorage`: the Quick Tour step this tab
+  is on, so a reload resumes there; finishing or skipping clears it
+  (`quick-tour.html`, fleet audit C-TOUR-002).
 - `mc-cookbook:cookfont` — Cooking Mode font-size preference (`cookbook.js`).
 - `mc-cookbook:countermode` — `"1"`/`"0"`, Cooking Mode's high-contrast
   counter toggle (`cookbook.js`). A per-device preference: not synced. It is
