@@ -11,8 +11,13 @@
    fails on any difference, and on a function missing from either side. Fix a
    difference in 4-Weeks-to-Open- first, then copy it here.
 
+   It also holds mergeMacros() in mc-sync.js to the workout app's copy, and
+   both apps to the 'macros' strategy for mc_macros_v1: that is the one store
+   both apps write, so a drifted merge would lose one app's entries (fleet
+   audit FLEET-F2-006). Each repo's test-mc-sync-merge.js tests only its own.
+
    Run: node tools/check-auth-parity.js --canonical <dir holding the workout
-   app's mc-supabase.js and mc-account.js>   (CI downloads them from main)
+   app's mc-supabase.js, mc-account.js and mc-sync.js>   (CI downloads them from main)
    ========================================================================== */
 const fs = require('fs');
 const path = require('path');
@@ -21,12 +26,16 @@ const ROOT = path.resolve(__dirname, '..');
 const SHARED = {
   'mc-supabase.js': ['loadSDK', 'currentUser', 'signInPassword', 'sendCode', 'verifyCode', 'signOut'],
   'mc-account.js': ['doSignIn', 'readPending', 'writePending', 'clearPending', 'sendErrorText',
-    'doSendCode', 'renderCodeEntry', 'startResendCountdown', 'doResendCode', 'doVerifyCode', 'doSignOut']
+    'doSendCode', 'renderCodeEntry', 'startResendCountdown', 'doResendCode', 'doVerifyCode', 'doSignOut'],
+  'mc-sync.js': ['mergeMacros']
 };
 const SHARED_VARS = {
   'mc-supabase.js': ['SUPABASE_URL', 'SUPABASE_ANON_KEY'],
-  'mc-account.js': ['PENDING_TTL_MS', 'RESEND_WAIT_S']
+  'mc-account.js': ['PENDING_TTL_MS', 'RESEND_WAIT_S'],
+  'mc-sync.js': []
 };
+// store key -> the sync strategy both apps must give it
+const SHARED_STORES = { 'mc-sync.js': { 'mc_macros_v1': 'macros' } };
 
 function fnSource(src, name) {
   const m = new RegExp('\\n[ \\t]*function ' + name + '\\(').exec(src);
@@ -81,5 +90,14 @@ for (const file of Object.keys(SHARED)) {
     if (!a || a !== b) { fail++; console.error('::error::' + file + ' var ' + v + ' differs or is missing'); } else pass++;
   }
 }
-console.log('check-auth-parity: ' + pass + ' shared sign-in pieces match 4-Weeks-to-Open-, ' + fail + ' differ');
+for (const file of Object.keys(SHARED_STORES)) {
+  const here = fs.readFileSync(path.join(ROOT, file), 'utf8');
+  const there = fs.readFileSync(path.join(CANON, file), 'utf8');
+  for (const [key, want] of Object.entries(SHARED_STORES[file])) {
+    const re = new RegExp("'" + key + "'\\s*:\\s*'([a-zA-Z]+)'");
+    const a = (re.exec(here) || [])[1], b = (re.exec(there) || [])[1];
+    if (a !== want || b !== want) { fail++; console.error('::error::' + file + ' syncs ' + key + " as '" + a + "' here and '" + b + "' in 4-Weeks-to-Open-; both must be '" + want + "'"); } else pass++;
+  }
+}
+console.log('check-auth-parity: ' + pass + ' shared pieces (sign-in, mergeMacros) match 4-Weeks-to-Open-, ' + fail + ' differ');
 if (fail) process.exit(1);

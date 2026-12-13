@@ -223,11 +223,12 @@ jobs:
           for f in mc-foodapi.js mc-macrocalc.js mc-barcode.js \
                    mc-bridge.js mc-install.js mc-backup-status.js \
                    tools/test-mc-bridge.js tools/sync-shared-modules.py \
-                   mc-supabase.js mc-account.js; do
+                   mc-supabase.js mc-account.js mc-sync.js; do
             curl -fsSL --retry 3 "$base/$f" -o "/tmp/canonical/$f"
           done
           python3 /tmp/canonical/tools/sync-shared-modules.py --check --root /tmp/canonical --cookbook-dir .
-          # #181: the sign-in functions match the workout app's, not the whole files.
+          # #181: the sign-in functions match the workout app's, not the whole files;
+          # FLEET-F2-006: so does mergeMacros(), the merge for the store both apps write.
           node tools/check-auth-parity.js --canonical /tmp/canonical
 
   deploy:

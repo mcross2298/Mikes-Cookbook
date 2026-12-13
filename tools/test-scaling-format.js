@@ -247,5 +247,40 @@ if (frozen.length) console.error(frozen.slice(0, 10).map((z) => '  ' + z).join('
 ok('every scaled range renders as "lo to hi" (' + malformed.length + ' bad)', malformed.length === 0);
 if (malformed.length) console.error(malformed.slice(0, 10).map((z) => '  ' + z).join('\n'));
 
+/* ── Third sweep: more servings never means less (fleet audit C-ENG-001) ──
+   A count with no authored tier scales from native_serving (ingredientsFor in
+   cookbook.js, run here as written). Some recipes' authored serving_2 and
+   serving_4 tiers are not in proportion to each other, so a line can step
+   DOWN as servings go up (korean-beef-fried-rice: soy sauce 2 tbsp at 2
+   servings, 3/4 tbsp at 3). Fixing that means re-deciding authored amounts,
+   which is the owner's call, so this is a ratchet: the count may fall as
+   recipes are corrected and never rise. Lower DOWNSTEP_BUDGET when it falls. */
+const DOWNSTEP_BUDGET = 9;
+const ING = extract('cookbook.js', ['smallAmount', 'prettyNumber', 'parseQtyNumber', 'scaleQuantity', 'nativeServing', 'ingredientsFor']);
+const downsteps = new Set();
+for (const r of RECIPES) {
+  let prev = null;
+  for (let sv = 1; sv <= 12; sv++) {
+    const list = ING.ingredientsFor(r, sv);
+    if (prev) {
+      // Matched by item and unit, not position: tiers do not always list
+      // their lines in the same order. A name listed twice is skipped.
+      const keyOf = (i) => String(i.item).toLowerCase() + '|' + String(i.unit || '').toLowerCase();
+      const seen = {}, before = {};
+      prev.forEach((i) => { const k = keyOf(i); seen[k] = (seen[k] || 0) + 1; before[k] = i; });
+      list.forEach((ing) => {
+        const k = keyOf(ing), was = before[k];
+        if (!was || seen[k] > 1) return;
+        const a = ING.parseQtyNumber(String(was.quantity)), b = ING.parseQtyNumber(String(ing.quantity));
+        if (a != null && b != null && b < a * 0.999) downsteps.add(r.recipe_id + ': ' + ing.item + ' (' + ing.unit + ') ' + was.quantity + ' @' + (sv - 1) + 'sv -> ' + ing.quantity + ' @' + sv + 'sv');
+      });
+    }
+    prev = list;
+  }
+}
+ok('lines whose amount drops as servings rise: ' + downsteps.size + ' (budget ' + DOWNSTEP_BUDGET + ')', downsteps.size <= DOWNSTEP_BUDGET);
+if (downsteps.size > DOWNSTEP_BUDGET) console.error([...downsteps].map((z) => '  ' + z).join('\n'));
+if (downsteps.size < DOWNSTEP_BUDGET) console.log('  ratchet: ' + downsteps.size + ' < budget ' + DOWNSTEP_BUDGET + ', lower DOWNSTEP_BUDGET');
+
 console.log('test-scaling-format: ' + pass + ' assertions passed' + (fail ? ', ' + fail + ' FAILED' : ''));
 process.exit(fail ? 1 : 0);
