@@ -65,7 +65,8 @@ anything reaching production):
   9. `tools/test-mc-units.js` — the ingredient unit/density/aisle model (CI
      initiative 2). Its corpus-wide fragmentation count is a **ratchet, not a
      fixed assertion**: measured at 179 of 854 ingredient identities (was 208
-     before this file existed; 171 since #182 read package sizes like
+     before this file existed; the current ceiling is `RATCHET_CEILING` in
+     the test, 171 since #182 read package sizes like
      "(16-oz) bag" as weights) and allowed to fall freely as `DENSITY` grows,
      but never to rise — a new recipe introducing a unit this file can't
      reconcile should fail review, not disappear into a grocery row silently.
@@ -312,9 +313,11 @@ anything reaching production):
       before #173's fix (it names that Unit field, 118/188px off screen), 44 on
       main, 32 once `.picker-close` got its 44px floor, and **24** once the
       recipe-form fields got a 44px `min-height` (under CI's fonts four of
-      them measured 43px, so the first CI run counted 40).
+      them measured 43px, so the first CI run counted 40). It has fallen
+      since; the current value is `OVERLAY_KNOWN` in the file itself.
       An overlay that won't open counts as a failure.
-      **Ratcheted 84 → 62** by the end-to-end audit's A-05 pass, and its new
+      **Ratcheted 84 → 62** by the end-to-end audit's A-05 pass (lower
+      since; read `KNOWN_FAILURES` in the file for today's ceiling), and its new
       `qt-dot` exemption was itself proven to have teeth: stripping the dots'
       floor takes the count to 76, over the ceiling, rather than being hidden
       by the exemption.

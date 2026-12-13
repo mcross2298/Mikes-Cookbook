@@ -52,27 +52,25 @@ ROADMAP.md        Phased improvement roadmap, kept current with what's shipped.
 tools/            build-sw.py (precache list) + the CI test/validation suite,
                   including check-docs.js (fails CI on stale doc claims).
 .github/workflows/pages.yml
-                  CI: a `verify` job (13 blocking gates) on pull requests and
-                  main, then `deploy` to GitHub Pages on main only.
+                  CI: a `verify` job (every blocking gate, listed in CLAUDE.md's
+                  CI section) on pull requests and main, then `deploy` to
+                  GitHub Pages on main only.
 
 Open:  index.html   ·   recipe.html?id=jalapeno-chicken-bake
        collection.html?c=two-meals-a-day   ·   index.html#planner
 
 Adding things
 -------------
-Add a recipe:     append to RECIPES in recipes-data.js.
+Add a recipe:     append to RECIPES in recipes-data.js, then run
+                  `node tools/build-data.js` (no page loads recipes-data.js;
+                  a recipe not regenerated into the index doesn't exist).
 Add a collection: append to COLLECTIONS. Every recipe `source` needs a live
                   collection whose `source_match` equals it, or CI fails —
                   that's what keeps a recipe from becoming unreachable.
 Add/remove a top-level file: run `python3 tools/build-sw.py` (bump the version
                   with --version to make returning users refetch).
 
-Before pushing, run the same gates CI does:
-  for f in $(git ls-files '*.js'); do node --check "$f" || echo "FAIL $f"; done
-  node tools/validate-recipes.js
-  node tools/check-docs.js
-  node tools/test-mc-bridge.js && node tools/test-mc-sync-merge.js
-  node tools/test-sw-strategy.js && node tools/test-mc-export.js
-  python3 tools/build-sw.py --check
+Before pushing, run the same gates CI does: the full list is in CLAUDE.md
+(CI / deploy), including the Playwright smoke test and tools/check-a11y.mjs.
 
 See CLAUDE.md for the full architecture, data model, and conventions.

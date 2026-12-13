@@ -588,7 +588,7 @@ detail**, following the repo's existing generator precedent exactly.
   is strictly unchanged — the win is parse time, not network.
 
 **Technical & architecture specifications.**
-- `tools/build-data.py` generates index + shards from a single authored `recipes-data.js`,
+- `tools/build-data.js` generates index + shards from a single authored `recipes-data.js`,
   which **stays the source of truth** — recipes are still added by appending one object to
   one array, exactly as `CLAUDE.md` documents. Nothing about the authoring workflow changes.
 - `--check` mode fails CI when the generated files are stale, mirroring `build-sw.py`'s
@@ -631,7 +631,7 @@ early despite having no visible feature of its own.
 2. **Initiative 5 — Instant-Open Data Layer.** Sequenced second because it is the substrate
    under Phases 2 and 3, and because doing it *before* photography avoids a re-do.
 
-Both ship behind new blocking CI gates (`test-mc-timers.js`, `build-data.py --check`), taking
+Both ship behind new blocking CI gates (`test-mc-timers.js`, `build-data.js --check`), taking
 the gate count from 8 to **11** (both initiatives added a test plus a freshness check).
 
 **The one Phase 1 step still outstanding is the device measurement.** `diagnostics.html` now

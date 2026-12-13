@@ -219,7 +219,7 @@ body{background:var(--bg);min-height:100vh;color:var(--on-dark);overflow-x:hidde
     <div class="es-sec-head"><div class="es-sec-num">3</div><div class="es-sec-title">Serving scaling &amp; the macro view</div></div>
     <p class="es-lede">The heart of every recipe page: scale the dish to your table and read it three ways across swipeable tabs.</p>
     <ul class="es-ticks">
-      <li><span class="chk">✓</span><span><b>Serving stepper (1–12)</b> — most recipes are written out at 2 and 4 servings, and a batch dish (a whole cheesecake, a single tray) is written at its own yield instead; any other count is <b>scaled live</b> from whichever amounts that recipe actually ships with, rescaling every ingredient quantity on the fly.</span></li>
+      <li><span class="chk">✓</span><span><b>Serving stepper (1–12)</b> — many recipes are written out at 2 and 4 servings, and the rest ship one yield (a whole cheesecake, a single serving); any other count is <b>scaled live</b> from whichever amounts that recipe actually ships with, rescaling every ingredient quantity on the fly.</span></li>
       <li><span class="chk">✓</span><span><b>Or scale the other way — Hit a macro target</b> — on a recipe with real macro data, a second tab appears beside <b>Servings</b>. Type a protein, calorie or carb goal and the ingredient list rescales to match, running the usual logic in reverse: tell it the macro, it works out the servings. The header shows exactly what you land on, and says so honestly when your targets can’t all be hit by scaling alone rather than presenting a near-miss as a match.</span></li>
       <li><span class="chk">✓</span><span><b>Per-serving macros</b> — the Overview &amp; Macros tab shows calories and the protein / fat / carb breakdown <b>per single serving</b>, constant no matter how many you cook for.</span></li>
       <li><span class="chk">✓</span><span><b>Clean grocery list</b> — the Grocery tab groups items by real store aisle (Produce, Meat &amp; Poultry, Dairy &amp; Eggs, Spices, Frozen last…), not the raw four-value data category, so the order matches how you actually walk a store. A “Don’t have it on hand?” note offers a swap (Greek yogurt for sour cream, milk + acid for buttermilk, and about 18 more) for anything the recipe uses that has a known substitute — and if you’ve recorded how much of that staple your pantry holds, it checks that first: enough on hand and the note skips itself, short and it names both amounts before suggesting the swap.</span></li>
@@ -360,5 +360,6 @@ body{background:var(--bg);min-height:100vh;color:var(--on-dark);overflow-x:hidde
   });
 })();
 </script>
+<script src="cookbook-sw.js"></script>
 </body>
 </html>
