@@ -335,7 +335,11 @@ anything reaching production):
       purpose: `onSignedIn()` (this app repaints its Home account buttons,
       the workout app its avatar) and the pending-code key
       (`mc-cookbook:authCodePending`). Fix a difference in 4-Weeks-to-Open-
-      first, then copy it here.
+      first, then copy it here. Since fleet audit FLEET-F2-006 it also
+      compares `mergeMacros()` in `mc-sync.js` (downloaded the same way) and
+      requires both apps to sync `mc_macros_v1` with the `macros` strategy:
+      it is the one store both apps write, and each repo's
+      `test-mc-sync-merge.js` tests only its own copy.
 - **`deploy`** — `needs: verify`, and gated to `main` by
   `github.event_name != 'pull_request' && github.ref == 'refs/heads/main'`, so
   nothing ever deploys from a PR branch. Regenerates the SW with

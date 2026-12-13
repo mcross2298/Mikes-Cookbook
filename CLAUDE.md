@@ -240,6 +240,8 @@ decisions on record; they win over anything here.
 - **Sign-in is copied, not shared whole (#181):** the sign-in functions in
   `mc-supabase.js` and `mc-account.js` match 4-Weeks-to-Open-'s, and
   `tools/check-auth-parity.js` fails CI when they drift. Change them there first.
+  It also holds `mergeMacros()` in `mc-sync.js`, and `mc_macros_v1`'s `macros`
+  strategy, to the workout app's: the one store both apps write (FLEET-F2-006).
 - **`fetch-recipe-source` exports nothing.** Its test reads the source text;
   an `export` would make the committed file differ from the deployed one.
 - **Photos render through `MCCards.photoFor()` only** — never read `r.photo`
@@ -296,7 +298,11 @@ matching its `native_serving`/`scaling_options` (e.g. `serving_12` only, for a
 / `macrosFor()` already read whichever `serving_N` keys exist generically —
 don't assume `serving_2`/`serving_4` are always both present. Any requested
 count without an authored tier (1–12, via the stepper in `cookbook.js`) is
-generated on the fly by scaling the nearest authored/native tier. Macros are
+generated on the fly by scaling the **native** tier (`native_serving`), not the
+nearest one (fleet audit C-ENG-001). Some recipes' authored tiers are out of
+proportion, so a line can step down as servings rise; `test-scaling-format.js`
+holds that count to a ratchet (9 lines in 6 recipes) until the amounts are
+re-authored. Macros are
 constant per serving and never scale. `tools/validate-recipes.js` enforces
 this shape in CI (see `ROADMAP.md` Pillar A).
 
@@ -463,7 +469,7 @@ node tools/test-fetch-recipe-source.js
 node tools/test-sw-strategy.js && node tools/test-mc-export.js
 node tools/test-main-guard.js
 node tools/check-write-paths.js && node tools/test-manifest.js
-node tools/check-auth-parity.js --canonical <dir with 4-Weeks-to-Open-'s mc-supabase.js + mc-account.js>
+node tools/check-auth-parity.js --canonical <dir with 4-Weeks-to-Open-'s mc-supabase.js + mc-account.js + mc-sync.js>
 python3 tools/build-sw.py --check && node tools/build-data.js --check
 ```
 
