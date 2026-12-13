@@ -241,7 +241,7 @@
     }
     if(s.cta){
       if(s.last){
-        h+='<a class="qt-finish-cta" href="'+s.cta.href+'" onclick="if(window.markDone)markDone()">'+s.cta.ico+' '+s.cta.name+' →</a>';
+        h+='<a class="qt-finish-cta" href="'+s.cta.href+'" onclick="MC_TOUR.markDone()">'+s.cta.ico+' '+s.cta.name+' →</a>';
       } else {
         h+='<a class="qt-try" href="'+s.cta.href+'">'
           +'<div class="qt-try-ico">'+s.cta.ico+'</div>'
@@ -252,5 +252,10 @@
     return h;
   }
 
-  window.MC_TOUR = { SLIDES: SLIDES, slideBodyHTML: slideBodyHTML };
+  /* Marks the tour seen. It lives beside the renderer that emits the finish
+     button: quick-tour-full.html renders the same slides and has no
+     markDone() of its own, so finishing there recorded nothing (fleet audit
+     C-TOUR-005). */
+  function markDone(){ try{ localStorage.setItem('mc-cookbook:tourSeen','1'); }catch(e){} }
+  window.MC_TOUR = { SLIDES: SLIDES, slideBodyHTML: slideBodyHTML, markDone: markDone };
 })();

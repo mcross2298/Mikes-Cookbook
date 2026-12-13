@@ -51,8 +51,14 @@
 
   /* ── tokenizing ─────────────────────────────────────────────────────── */
   var TOKEN_RE = /[a-z0-9]+/g;
+  // Accents fold to their base letter before splitting (fleet audit
+  // C-ENG-008): the ASCII-only TOKEN_RE used to cut "crème" into "cr" + "me"
+  // (43 prefix hits) and "jalapeño" into "jalape" + "o". Recipe text goes
+  // through the same function, so both sides fold alike.
   function tokenize(s) {
-    var m = String(s || "").toLowerCase().match(TOKEN_RE);
+    var str = String(s || "").toLowerCase();
+    if (str.normalize) str = str.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    var m = str.match(TOKEN_RE);
     return m || [];
   }
 
@@ -209,8 +215,16 @@
   // Returns [{ recipe, score, matchedFields }], sorted by score desc, then
   // title asc for stable ordering between ties.
   function query(q, recipeList) {
+    // A pasted wall of text is cut to what a person types (an 8 KB paste took
+    // ~800 ms). An empty box lists everything; a query with nothing searchable
+    // in it (an emoji, a script the corpus has none of) matches nothing,
+    // rather than the whole catalog (C-ENG-008).
+    q = String(q == null ? "" : q).slice(0, 200);
     var qTokens = tokenize(q);
-    if (!qTokens.length) return recipeList.map(function (r) { return { recipe: r, score: 0, matchedFields: [] }; });
+    if (!qTokens.length) {
+      if (q.trim()) return [];
+      return recipeList.map(function (r) { return { recipe: r, score: 0, matchedFields: [] }; });
+    }
 
     ensureIndex(recipeList);
     // Fuzzy resolution happens ONCE per query token here, against the whole

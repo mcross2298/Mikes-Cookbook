@@ -92,7 +92,12 @@ const ALLOWED_SILENT = [
   // A search-results cache keyed by query text — pure performance, not
   // data. A failed write just means the next identical search re-fetches
   // instead of hitting the cache.
-  { file: 'tracker-foodapi.js', arg: 'CACHE_KEY' }
+  { file: 'tracker-foodapi.js', arg: 'CACHE_KEY' },
+  // The tour-seen flag. It moved here from quick-tour.html, which this gate
+  // does not scan, so the full-page tour could set it too (fleet audit
+  // C-TOUR-005); it is not a new silent write. Losing it means Home offers
+  // the tour once more, and nothing of the cook's is lost.
+  { file: 'quick-tour-data.js', arg: "'mc-cookbook:tourSeen'" }
 ];
 
 function stripBlockComments(src) {

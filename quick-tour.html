@@ -78,7 +78,6 @@ var SLIDES = (window.MC_TOUR && MC_TOUR.SLIDES) || [];
 // The same key Home's first-launch banner reads (cookbook-home.js
 // TOUR_SEEN_KEY): finishing or skipping the tour, however it was opened,
 // stops that nudge (fleet audit C-TOUR-001; tour-done had no reader, C-TOUR-006).
-var TOUR_KEY='mc-cookbook:tourSeen';
 var idx=0, seen=new Set([0]);
 var deck=document.getElementById('deck');
 var dotsWrap=document.getElementById('dots');
@@ -133,7 +132,7 @@ function go(dir){
   idx=n; seen.add(idx); update();
 }
 function jump(i){ if(i<0||i>=SLIDES.length) return; idx=i; seen.add(i); update(); }
-function markDone(){ try{ localStorage.setItem(TOUR_KEY,'1'); }catch(e){} }
+function markDone(){ MC_TOUR.markDone(); }
 
 var skipLink=document.getElementById('skipLink');
 if(skipLink) skipLink.addEventListener('click',markDone);

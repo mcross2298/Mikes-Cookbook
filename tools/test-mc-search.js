@@ -195,7 +195,7 @@ function count(q) { return S.query(q, RECIPES).length; }
   // word from titles and tags that returns results, every adjacent swap of it.
   const words = new Set();
   RECIPES.forEach((r) => {
-    (String(r.title) + ' ' + (r.tags || []).join(' ')).toLowerCase().match(/[a-z]+/g)
+    (String(r.title) + ' ' + (r.tags || []).join(' ')).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').match(/[a-z]+/g)
       ?.forEach((w) => { if (w.length >= 5 && w.length <= 6) words.add(w); });
   });
   let typos = 0, empty = 0; const examples = [];
@@ -214,6 +214,20 @@ function count(q) { return S.query(q, RECIPES).length; }
   ok('9h. sweep covered a real corpus (>500 typos)', typos > 500);
   eq('9i. no single adjacent swap of a 5–6 letter catalog word returns zero results' +
     (examples.length ? ' (e.g. ' + examples.join(', ') + ')' : ''), empty, 0);
+}
+
+// Fleet audit C-ENG-008: accents fold, and a query with nothing searchable
+// matches nothing instead of the whole catalog.
+{
+  const n = q => S.search(q, RECIPES).length;
+  eq('10a. "crème" searches like "creme"', n('crème'), n('creme'));
+  eq('10b. "jalapeño" searches like "jalapeno"', n('jalapeño'), n('jalapeno'));
+  ok('10c. and finds something', n('jalapeño') > 0);
+  eq('10d. an emoji-only query matches nothing', n('🍕'), 0);
+  eq('10e. a query in a script the corpus has none of matches nothing', n('鶏肉'), 0);
+  eq('10f. an empty box still lists every recipe', n(''), RECIPES.length);
+  const t0 = Date.now(); S.search('chicken '.repeat(1000), RECIPES);
+  ok('10g. an 8 KB paste is cut to a typed length (under 300 ms)', Date.now() - t0 < 300);
 }
 
 console.log(fail

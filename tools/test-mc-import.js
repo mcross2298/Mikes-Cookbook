@@ -173,5 +173,25 @@ eq('5h. unrecognized ingredient defaults to Pantry, not a false-positive guess',
   eq('6l. "approx. 300 kcal" is 300, not NaN', nut('approx. 300 kcal').macros.calories, 300);
 }
 
+// Fleet audit C-ENG-004: whole-word categories, day-form durations, a Recipe
+// under mainEntity, nested sections, and a newline-separated instructions string.
+{
+  const cases = [['1 eggplant, cubed', 'Produce'], ['2 cups veggie broth', 'Pantry'], ['1 butternut squash', 'Produce'],
+    ['2 tbsp peanut butter', 'Pantry'], ['1 tsp cream of tartar', 'Pantry'], ['1 tsp ground cinnamon', 'Pantry'],
+    ['6 graham crackers', 'Pantry'], ['1 jalapeño, minced', 'Produce'], ['2 eggs', 'Dairy'], ['1 lb ground beef', 'Meat'],
+    ['3 tomatoes', 'Produce'], ['1 cup buttermilk', 'Dairy']];
+  cases.forEach(([text, want]) => eq('7. "' + text + '" category-guessed as ' + want, I.guessCategory(text), want));
+  eq('7m. "P0DT0H20M" -> 20', I.parseISODuration('P0DT0H20M'), 20);
+  const page = (ld) => '<html><head><script type="application/ld+json">' + JSON.stringify(ld) + '</script></head><body></body></html>';
+  const rec = { '@type': 'Recipe', name: 'Nested Test', recipeIngredient: ['1 cup rice'],
+    recipeInstructions: [{ '@type': 'HowToSection', name: 'Part A', itemListElement: [
+      { '@type': 'HowToSection', name: 'A1', itemListElement: [{ '@type': 'HowToStep', text: 'Boil water.' }, { '@type': 'HowToStep', text: 'Add rice.' }] }] }] };
+  const viaMain = I.parseFromHTML(page({ '@type': 'WebPage', mainEntity: rec }), 'https://example.test/r');
+  ok('7n. a Recipe under WebPage.mainEntity is found', viaMain.ok && viaMain.recipe && viaMain.recipe.title === 'Nested Test');
+  eq('7o. two-level HowToSection gives its steps', viaMain.ok ? viaMain.recipe.steps.length : -1, 2);
+  const flat = I.parseFromHTML(page(Object.assign({}, rec, { recipeInstructions: 'Step one.\nStep two.\nStep three.' })), 'https://example.test/r');
+  eq('7p. a newline-separated instructions string becomes one step per line', flat.ok ? flat.recipe.steps.length : -1, 3);
+}
+
 console.log(`test-mc-import: ${pass} passed, ${fail} failed`);
 if (fail > 0) process.exit(1);

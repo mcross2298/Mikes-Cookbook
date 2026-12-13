@@ -138,11 +138,11 @@
       e.preventDefault(); e.stopPropagation();        // never toggle the step itself
       var t = mine();
       if (t) { MCTimers.cancel(t.id); }                // tap a live chip to cancel/clear
-      else {
-        MCTimers.start({
+      else if (!MCTimers.start({
           seconds: seconds, label: label,
           recipeId: r.recipe_id, recipeTitle: r.title, stepNumber: stepNumber
-        });
+        }) && MCTimers.lastRefusal === "full") {
+        toast(MCTimers.MAX_TIMERS + " timers are already running — clear one to start another");
       }
       paint();
     });
@@ -1555,11 +1555,17 @@
     if (secs <= 0 || secs > 86400) return;
     var label = n + " " + unit + (n === 1 ? "" : unit.slice(-1) === "s" ? "" : "s");
     var st = (cook.recipe.instructions || [])[cook.index];
-    MCTimers.start({
+    if (!MCTimers.start({
       seconds: secs, label: label,
       recipeId: cook.recipe.recipe_id, recipeTitle: cook.recipe.title,
       stepNumber: st ? st.step_number : null
-    });
+    })) {
+      var why = MCTimers.lastRefusal === "full"
+        ? MCTimers.MAX_TIMERS + " timers are already running. Stop one first."
+        : "The timer could not be saved.";
+      speak(why); cookAnnounce(why);
+      return;
+    }
     speak("Timer set for " + label + ".");
     cookAnnounce("Timer set for " + label);
   }
