@@ -180,6 +180,19 @@ function load(store, startAt) {
   eq('7a. capped at MAX_TIMERS', T.count(), T.MAX_TIMERS);
   ok('7b. the finished timer was the one evicted',
     T.list().every(t => t.label !== 'finished'));
+  // Fleet audit C-ENG-007: with eight live countdowns and none finished, a
+  // ninth is refused, never paid for by deleting the oldest live one.
+  const ninth = T.start({ seconds: 60, label: 'ninth' });
+  ok('7c. a ninth timer is refused when all eight are still counting', ninth === null && T.lastRefusal === 'full');
+  ok('7d. and every live timer is still there', T.count() === T.MAX_TIMERS && T.list().some(t => t.label === 'live0'));
+}
+{
+  // A timer whose save fails is not reported as running (C-ENG-007).
+  let wrote = 0;
+  const failing = load(new Proxy({}, { set() { throw new Error('QuotaExceededError'); } }));
+  failing.T.onWriteFail = () => { wrote++; };
+  const t = failing.T.start({ seconds: 60, label: 'nosave' });
+  ok('7e. a timer that could not be saved is not returned as running', t === null && failing.T.lastRefusal === 'storage' && wrote === 1);
 }
 
 /* ── 8. Clock formatting rounds UP ──────────────────────────────────────

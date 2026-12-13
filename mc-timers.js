@@ -153,13 +153,17 @@
 
   // Keep the store bounded. Prefer evicting something already finished (it has
   // served its purpose) over a timer still counting down for a cook mid-recipe.
+  // Only a finished (ringing) timer is ever cleared to make room. With eight
+  // still counting down, a ninth is refused rather than silently deleting the
+  // oldest one a cook is relying on (fleet audit C-ENG-007): null means full.
   function makeRoom(timers) {
     while (timers.length >= MAX_TIMERS) {
       var victim = -1;
       for (var i = 0; i < timers.length; i++) {
         if (isRinging(timers[i])) { victim = i; break; }
       }
-      timers.splice(victim >= 0 ? victim : 0, 1);
+      if (victim < 0) return null;
+      timers.splice(victim, 1);
     }
     return timers;
   }
@@ -171,7 +175,9 @@
     var secs = Math.round(opts.seconds);
     if (!isFinite(secs) || secs <= 0) return null;
     secs = Math.min(secs, 86400);          // same 24h ceiling parseDurations uses
+    window.MCTimers.lastRefusal = null;
     var timers = makeRoom(load());
+    if (!timers) { window.MCTimers.lastRefusal = "full"; return null; }
     var t = {
       id: uid(),
       recipeId: opts.recipeId || null,
@@ -184,7 +190,9 @@
       alerted: false
     };
     timers.push(t);
-    save(timers);
+    // A timer that could not be saved is gone on the next tick, so it is not
+    // reported as running (C-ENG-007); onWriteFail has already told the host.
+    if (!save(timers)) { window.MCTimers.lastRefusal = "storage"; return null; }
     ensureTicking();
     requestNotifyPermission();   // lazy, on a real gesture — never at page load
     primeAudio();                // same: an AudioContext needs a gesture to start
@@ -518,6 +526,7 @@
     configure: configure,
     mountRail: mountRail,
     renderRail: renderRail,
+    lastRefusal: null,     // why the last start() returned null: "full" | "storage"
     onWriteFail: null
   };
 

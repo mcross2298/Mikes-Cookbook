@@ -104,7 +104,15 @@
         if (!node || typeof node !== "object") return;
         out.push(node);
         if (Array.isArray(node["@graph"])) {
-          node["@graph"].forEach(function (n) { if (n && typeof n === "object") out.push(n); });
+          node["@graph"].forEach(function (n) {
+            if (!n || typeof n !== "object") return;
+            out.push(n);
+            if (n.mainEntity && typeof n.mainEntity === "object") asArray(n.mainEntity).forEach(function (e) { if (e && typeof e === "object") out.push(e); });
+          });
+        }
+        // A WebPage whose mainEntity is the Recipe (fleet audit C-ENG-004).
+        if (node.mainEntity && typeof node.mainEntity === "object") {
+          asArray(node.mainEntity).forEach(function (e) { if (e && typeof e === "object") out.push(e); });
         }
       });
     });
@@ -123,10 +131,11 @@
   // recipe's prep/cook time granularity is minutes everywhere else in this
   // app's data model too — see recipes-data.js's prep_time_mins).
   function parseISODuration(s) {
-    var m = String(s || "").match(/^P(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/i);
-    if (!m || (!m[1] && !m[2] && !m[3])) return null;
-    var mins = (parseInt(m[1] || "0", 10) * 60) + parseInt(m[2] || "0", 10);
-    return mins > 0 ? mins : (m[3] ? 1 : null);
+    // A day part ("P0DT0H20M", which some sites emit) is read too (C-ENG-004).
+    var m = String(s || "").match(/^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/i);
+    if (!m || (!m[1] && !m[2] && !m[3] && !m[4])) return null;
+    var mins = (parseInt(m[1] || "0", 10) * 1440) + (parseInt(m[2] || "0", 10) * 60) + parseInt(m[3] || "0", 10);
+    return mins > 0 ? mins : (m[4] && +m[4] > 0 ? 1 : null);
   }
 
   // "PT30M" style, OR a plain recipeYield like "4" / "4 servings" / ["4","4 servings"].
@@ -198,18 +207,32 @@
   }
 
   var CATEGORY_KEYWORDS = {
-    Meat: ["chicken", "beef", "pork", "turkey", "bacon", "sausage", "steak", "ground", "lamb",
+    Meat: ["chicken", "beef", "pork", "turkey", "bacon", "sausage", "steak", "lamb",
       "fish", "salmon", "shrimp", "tuna", "cod", "ham"],
-    Dairy: ["milk", "cheese", "butter", "cream", "yogurt", "egg"],
+    Dairy: ["milk", "cheese", "butter", "cream", "yogurt", "egg", "buttermilk", "mozzarella",
+      "parmesan", "cheddar", "ricotta", "feta", "ghee", "kefir"],
     Produce: ["onion", "garlic", "tomato", "pepper", "lettuce", "spinach", "carrot", "celery",
       "potato", "lemon", "lime", "apple", "avocado", "cilantro", "parsley", "basil",
-      "broccoli", "cucumber", "mushroom", "herb"]
+      "broccoli", "cucumber", "mushroom", "herb", "jalapeno", "squash", "eggplant", "zucchini"]
   };
+  // Pantry items whose names contain a dairy word. Checked first.
+  var PANTRY_FIRST = ["peanut butter", "almond butter", "cashew butter", "apple butter", "cocoa butter",
+    "cream of tartar", "coconut milk", "coconut cream", "cream of coconut", "almond milk", "oat milk"];
+  // Keywords match whole words, with an optional plural (fleet audit C-ENG-004):
+  // substring matching filed eggplant, butternut squash and veggie broth as
+  // Dairy and graham crackers as Meat. Accents fold first, so jalapeño is
+  // jalapeno.
   function guessCategory(itemText) {
     var hay = String(itemText || "").toLowerCase();
+    if (hay.normalize) hay = hay.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    if (PANTRY_FIRST.some(function (w) { return hay.indexOf(w) >= 0; })) return "Pantry";
+    var words = hay.match(/[a-z]+/g) || [];
+    var has = function (w) {
+      return words.some(function (x) { return x === w || x === w + "s" || x === w + "es"; });
+    };
     var cats = Object.keys(CATEGORY_KEYWORDS);
     for (var i = 0; i < cats.length; i++) {
-      if (CATEGORY_KEYWORDS[cats[i]].some(function (w) { return hay.indexOf(w) >= 0; })) return cats[i];
+      if (CATEGORY_KEYWORDS[cats[i]].some(has)) return cats[i];
     }
     return "Pantry";
   }
@@ -230,23 +253,25 @@
   }
   function flattenInstructions(raw) {
     var out = [];
-    asArray(raw).forEach(function (item) {
-      if (item && typeof item === "object" && Array.isArray(item.itemListElement)) {
-        item.itemListElement.forEach(function (sub) {
-          var t = textFromInstructionItem(sub);
-          if (t) out.push(t);
-        });
-      } else {
-        var t = textFromInstructionItem(item);
-        if (t) out.push(t);
-      }
-    });
     // A single long block (no <li>/array structure) sometimes arrives as one
-    // string with embedded newlines — split it into steps rather than saving
-    // the whole recipe as "step 1."
-    if (out.length === 1 && /\n/.test(out[0])) {
-      out = out[0].split(/\n+/).map(function (s) { return s.trim(); }).filter(Boolean);
+    // string with embedded newlines or <br>/<p> breaks: split it into steps
+    // rather than saving the whole recipe as "step 1." The split happens
+    // BEFORE stripTags, which turns every newline into a space; splitting
+    // after it could never fire (fleet audit C-ENG-004).
+    if (typeof raw === "string") {
+      return raw.split(/\n+|<br\s*\/?>|<\/p>/i).map(stripTags).filter(Boolean);
     }
+    // Sections may nest sections; each level is read (C-ENG-004).
+    (function walk(list, depth) {
+      asArray(list).forEach(function (item) {
+        if (item && typeof item === "object" && Array.isArray(item.itemListElement) && depth < 4) {
+          walk(item.itemListElement, depth + 1);
+        } else {
+          var t = textFromInstructionItem(item);
+          if (t) out.push(t);
+        }
+      });
+    })(raw, 0);
     return out;
   }
 

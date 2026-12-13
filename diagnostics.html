@@ -420,12 +420,19 @@ body{background:var(--bg);min-height:100vh;color:var(--on-dark);
   document.getElementById("rerun").addEventListener("click", run);
   document.getElementById("copy").addEventListener("click", function () {
     reportEl.select();
-    try {
-      navigator.clipboard ? navigator.clipboard.writeText(reportEl.value) : document.execCommand("copy");
-      this.textContent = "Copied ✓";
-      var b = this;
-      setTimeout(function () { b.textContent = "Copy report"; }, 1600);
-    } catch (e) { document.execCommand("copy"); }
+    var b = this;
+    function said(text) { b.textContent = text; setTimeout(function () { b.textContent = "Copy report"; }, 1600); }
+    // A refused clipboard write rejects its promise, which used to go
+    // uncaught with no word to the cook (fleet audit C-TAP-001). Fall back to
+    // the selected text and say what happened.
+    function fallback() {
+      var ok = false;
+      try { reportEl.select(); ok = document.execCommand("copy"); } catch (e) {}
+      said(ok ? "Copied ✓" : "Selected · copy it by hand");
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(reportEl.value).then(function () { said("Copied ✓"); }, fallback);
+    } else fallback();
   });
 
   run();
