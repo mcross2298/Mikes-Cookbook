@@ -12,8 +12,15 @@ name: Live QA (nightly)
 # Read-only: fresh, signed-out browser contexts, no cook's data.
 
 on:
+  # Fleet audit C-S3-009: the schedule alone started 9-17 h late every day,
+  # so "nightly" meant afternoon or evening. Each successful deploy of main
+  # now runs it against the site it just published, within minutes; the
+  # schedule stays as a daily backstop, and GitHub may still start it late.
+  workflow_run:
+    workflows: ["Verify & Deploy to GitHub Pages"]
+    types: [completed]
   schedule:
-    - cron: '43 8 * * *'     # 04:43 New York (EDT); 03:43 in winter
+    - cron: '43 8 * * *'     # 04:43 New York (EDT); 03:43 in winter; GitHub may start it hours late
   workflow_dispatch:
     inputs:
       base:
@@ -31,6 +38,12 @@ concurrency:
 jobs:
   live:
     name: Smoke test against the live site
+    # pages.yml also runs on pull requests; only a deploy of main publishes.
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'main')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
