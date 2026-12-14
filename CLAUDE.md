@@ -206,7 +206,7 @@ decisions on record; they win over anything here.
 | `tools/test-fetch-recipe-source.js` | The first CI coverage of any server-side code here |
 | `tools/check-a11y.mjs` | The cookbook's first accessibility gate |
 | `.github/workflows/pages.yml` | CI: `verify` (every blocking gate, on PRs and `main`) and `deploy` (`main` only, after `verify`) to GitHub Pages |
-| `.github/workflows/live-qa.yml` | Nightly live QA: runs the smoke test against the deployed site and opens a `live-qa` issue on failure |
+| `.github/workflows/live-qa.yml` | Live QA after every deploy of `main`, plus a daily backstop: runs the smoke test against the deployed site and opens a `live-qa` issue on failure |
 | `.github/workflows/main-guard.yml` | Opens an issue when a commit reaches `main` without a pull request (blocks nothing) |
 | `ROADMAP.md` | Phased improvement roadmap; kept current with what's actually shipped — re-read it before proposing new work so you don't re-litigate a finished… |
 | `README.txt` | Short human-facing overview |
@@ -433,7 +433,8 @@ C-S3-008). So **every merge to `main` is a production release.** Pages
 permissions sit on the deploy job only, Playwright is pinned in one
 `PLAYWRIGHT_VERSION` per workflow (C-S3-010), and live QA fails if the
 live `sw.js` isn't the gated build's `mc-cookbook-ci-N` (C-S3-007). `live-qa.yml` runs the smoke
-test against the deployed site nightly; `main-guard.yml` opens an issue for a
+test against the deployed site after every deploy of `main`, with a daily
+backstop that GitHub may start hours late (C-S3-009); `main-guard.yml` opens an issue for a
 commit that reached `main` without a pull request.
 
 The gates: syntax (`node --check`), recipe data, doc claims (`check-docs.js`),
