@@ -28,6 +28,10 @@
   /* Accents */
   --accent:        #C87A53;   /* terracotta (per-recipe overridable)       */
   --accent-rgb:    200,122,83;
+  /* Small accent TEXT. Dark: the accent itself (a recipe's override still
+     applies). Light: a deeper terracotta, since #C87A53 is 3.03:1 on paper
+     (fleet audit C-PLAT-004). */
+  --accent-text:   var(--accent);
   --sage:          #7D8C77;   /* muted sage                                */
   --sage-rgb:      125,140,119;
 
@@ -99,6 +103,7 @@
     --line-dark:     rgba(0,0,0,0.10);
     --training-rgb:  109,40,217;   /* deeper violet: chip text stays >= 4.5:1 on paper */
     --training-fg:   #4C1D95;
+    --accent-text:   #9E5530;   /* 5.1:1 on --bg, 4.7:1 on --bg-elev */
   }
 }
 
@@ -896,7 +901,7 @@ body {
 }
 .rc-stat.cal .rc-stat-num { color: var(--rc-accent, var(--accent)); }
 .rc-stat-label {
-  font-size: 8.5px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -997,8 +1002,8 @@ body {
 .cards-wrap { padding: 4px 18px 24px; }
 .tier-label {
   display: flex; align-items: center; gap: 10px; margin: 6px 0 14px;
-  font-size: 11px; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase;
-  color: var(--accent);
+  font-size: 12px; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase;
+  color: var(--accent-text);
 }
 .tier-label::after { content: ''; flex: 1; height: 1px; background: var(--line-dark); }
 
@@ -1081,7 +1086,7 @@ body {
   background: linear-gradient(135deg, rgba(var(--accent-rgb),0.18), rgba(0,0,0,0.25)), var(--bg-elev);
   border: 1px solid rgba(var(--accent-rgb),0.28);
 }
-.home-hero-eyebrow { font-size: 11px; font-weight: 800; letter-spacing: 0.18em; text-transform: uppercase; color: var(--accent); margin: 0 0 6px; }
+.home-hero-eyebrow { font-size: 12px; font-weight: 800; letter-spacing: 0.18em; text-transform: uppercase; color: var(--accent-text); margin: 0 0 6px; }
 .home-hero-title { font-family: var(--serif); font-size: 24px; font-weight: 700; margin: 0 0 8px; color: var(--on-dark); }
 .home-hero-text { font-size: 14px; color: var(--on-dark-dim); margin: 0 0 16px; line-height: 1.55; }
 .home-cta {
@@ -1124,8 +1129,8 @@ body {
 }
 .today-meal.done { opacity: 0.6; }
 .today-meal-slot {
-  flex: 0 0 auto; font-size: 10.5px; font-weight: 800; text-transform: uppercase;
-  letter-spacing: 0.06em; color: var(--accent); min-width: 58px;
+  flex: 0 0 auto; font-size: 12px; font-weight: 800; text-transform: uppercase;
+  letter-spacing: 0.06em; color: var(--accent-text); min-width: 58px;
 }
 .today-meal-title { flex: 1; font-size: 13.5px; font-weight: 700; color: var(--on-dark); }
 .today-meal-check { flex: 0 0 auto; font-size: 12px; font-weight: 800; color: var(--sage); }
@@ -1147,7 +1152,7 @@ body {
 .today-meal-cook:active { transform: scale(0.95); }
 .today-macros { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 14px; }
 .today-macro { min-width: 0; }
-.today-macro-lbl { display: block; font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: var(--on-dark-dim); }
+.today-macro-lbl { display: block; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: var(--on-dark-dim); }
 .today-macro-val { display: block; font-size: 13px; font-weight: 800; color: var(--on-dark); margin: 2px 0 5px; }
 .today-macro-track { display: block; height: 3px; border-radius: 2px; background: rgba(255,255,255,0.10); overflow: hidden; }
 .today-macro-fill { display: block; height: 100%; background: var(--accent); border-radius: 2px; }
@@ -1891,7 +1896,7 @@ body.cooking .home-fab { display: none; } /* hide the Home anchor while cooking 
 .timer-chip:active { transform: scale(0.95); }
 .timer-chip.running { background: var(--accent); color: #fff; border-color: var(--accent); }
 .timer-chip.ringing {
-  background: #ff5a6e; color: #fff; border-color: #ff5a6e;
+  background: #CC3347; color: #fff; border-color: #CC3347;   /* white 5.1:1; #ff5a6e was 3.03:1 (C-PLAT-004) */
   animation: timerRing 0.8s ease-in-out infinite;
 }
 @keyframes timerRing { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
@@ -1969,11 +1974,11 @@ body.cooking .home-fab { display: none; } /* hide the Home anchor while cooking 
 .mc-pill.paused { opacity: 0.72; }
 .mc-pill.paused .mc-pill-ring { background: conic-gradient(var(--ink-dim) var(--mc-pct, 100%), rgba(0,0,0,0.10) 0); }
 .mc-pill.ringing {
-  background: #ff5a6e; color: #fff; border-color: #ff5a6e;
+  background: #CC3347; color: #fff; border-color: #CC3347;   /* white 5.1:1; #ff5a6e was 3.03:1 (C-PLAT-004) */
   animation: mcPillBreath 1.2s var(--ease-out) infinite;
 }
 .mc-pill.ringing .mc-pill-label,
-.mc-pill.ringing .mc-pill-x { color: rgba(255,255,255,0.85); }
+.mc-pill.ringing .mc-pill-x { color: #fff; }
 .mc-pill.ringing .mc-pill-ring { background: rgba(255,255,255,0.45); }
 @keyframes mcPillBreath { 0%, 100% { opacity: 1; } 50% { opacity: 0.72; } }
 
