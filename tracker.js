@@ -1033,7 +1033,7 @@
       ".ckt-cal-nav{flex:0 0 auto;width:24px;height:48px;border:none;background:none;color:var(--on-dark-dim);font-size:20px;font-weight:700;cursor:pointer;font-family:inherit;}" +
       ".ckt-cal-days{flex:1;display:grid;grid-template-columns:repeat(7,1fr);gap:2px;}" +
       ".ckt-day{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0 5px;border-radius:12px;cursor:pointer;border:1.5px solid transparent;}" +
-      ".ckt-day-wd{font-size:9px;font-weight:800;letter-spacing:0.04em;color:var(--on-dark-dim);}" +
+      ".ckt-day-wd{font-size:11px;font-weight:800;letter-spacing:0.04em;color:var(--on-dark-dim);}" +
       ".ckt-day-num{font-size:15px;font-weight:800;color:var(--on-dark);}" +
       ".ckt-day-dot{width:4px;height:4px;border-radius:50%;background:transparent;}" +
       ".ckt-day.today .ckt-day-dot{background:var(--accent);}" +
@@ -1049,7 +1049,9 @@
         "display:flex;align-items:center;justify-content:center;transition:background 0.3s ease;}" +
       ".ckt-met-ring-hole{width:26px;height:26px;border-radius:50%;background:var(--surface);" +
         "display:flex;align-items:center;justify-content:center;}" +
-      ".ckt-met-ring-ic{font-size:10px;font-weight:900;line-height:1;}" +
+      ".ckt-met-ring-ic{font-size:11px;font-weight:900;line-height:1;}" +
+      // The fat gold is 2.4:1 on paper; the ring carries the colour, the letter only has to read.
+      "@media (prefers-color-scheme: light){.ckt-met-ring-ic{color:var(--on-dark)!important;}}" +
       ".ckt-met-val{font-size:11.5px;font-weight:900;color:var(--ink);white-space:nowrap;}" +
       ".ckt-met-goal{font-size:10px;color:var(--ink-dim);font-weight:700;}" +
       ".ckt-sum-exp{flex:0 0 auto;color:var(--ink-dim);font-size:20px;font-weight:800;line-height:1;}" +
@@ -1081,7 +1083,7 @@
       ".ckt-hr{display:grid;grid-template-columns:52px 1fr;gap:10px;align-items:stretch;}" +
       ".ckt-hr-rail{display:flex;flex-direction:column;align-items:center;padding-top:5px;border-right:1px dashed var(--line-dark);}" +
       ".ckt-hr-lbl{font-size:10px;font-weight:800;color:var(--on-dark-dim);white-space:nowrap;}" +
-      ".ckt-hr-add{margin-top:6px;width:26px;height:26px;border-radius:50%;border:1px solid var(--line-dark);background:var(--bg-elev);color:var(--accent);font-size:17px;line-height:1;cursor:pointer;font-family:inherit;}" +
+      ".ckt-hr-add{margin-top:6px;width:26px;height:26px;border-radius:50%;border:1px solid var(--line-dark);background:var(--bg-elev);color:var(--accent-text);font-size:17px;line-height:1;cursor:pointer;font-family:inherit;}" +
       ".ckt-hr-body{padding:4px 0 12px;display:flex;flex-direction:column;gap:6px;min-width:0;}" +
       ".ckt-hr.has .ckt-hr-rail{border-right-color:rgba(var(--accent-rgb),0.5);}" +
       ".ckt-hr.now .ckt-hr-lbl{color:var(--accent);}" +
