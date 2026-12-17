@@ -154,6 +154,8 @@ jobs:
         run: node tools/test-mc-export.js
       - name: main-guard tells a merged PR from a direct push (test-main-guard.js — false alarm #184)
         run: node tools/test-main-guard.js
+      - name: Live QA knows the gated deploy, minified or not (test-gated-sw.js — false alarm #202)
+        run: node tools/test-gated-sw.js
       - name: No silent localStorage write paths (check-write-paths.js — Gate 17)
         run: node tools/check-write-paths.js
       - name: PWA manifest + icon correctness (test-manifest.js — Gate 18)

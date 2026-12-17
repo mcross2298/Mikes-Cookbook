@@ -86,11 +86,12 @@ jobs:
         # cache name means GitHub's legacy branch build (raw, unverified,
         # unminified main) is what is being served: Settings > Pages > Source
         # is still "Deploy from a branch", or the gated deploy failed.
+        # The deploy also MINIFIES sw.js (#171), so the name reads
+        # CACHE_NAME="mc-cookbook-ci-N"; tools/gated-sw.js accepts either
+        # spelling. A grep for the unminified one raised #202 on every run.
         run: |
-          name=$(curl -sf "$BASE/sw.js?gated=$(date +%s)" | grep -oE "CACHE_NAME = '[^']+'" | head -1)
-          echo "live: ${name:-none}"
-          case "$name" in *"'mc-cookbook-ci-"*) exit 0;; esac
-          echo "::error::The live sw.js is not from the gated deploy (${name:-no CACHE_NAME found})."
+          if curl -sf "$BASE/sw.js?gated=$(date +%s)" | node tools/gated-sw.js; then exit 0; fi
+          echo "::error::The live sw.js is not from the gated deploy (see the live: line above)."
           exit 1
 
       - name: Smoke test
