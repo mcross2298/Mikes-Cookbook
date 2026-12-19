@@ -2103,7 +2103,7 @@
     var box = el("div", "refuel");
     box.setAttribute("data-recipe", r.recipe_id);
     box.appendChild(el("p", "refuel-eyebrow", trainedToday() ? "Refuel tonight" : "Tonight"));
-    var title = el("a", "refuel-title", esc((r.icon ? r.icon + " " : "") + r.title));
+    var title = el("a", "refuel-title", esc(r.title));
     title.href = "recipe.html?id=" + encodeURIComponent(r.recipe_id);
     box.appendChild(title);
     box.appendChild(el("p", "refuel-reason", esc(refuelReason(left, pick))));
@@ -2134,6 +2134,17 @@
     if (!todays.length && !workoutBadge && !refuel) return null;
 
     var card = el("div", "home-hero-card today-card");
+    // CK4: the pick's food sits across the top of the card, not in a card of its own.
+    if (refuel && window.MCCards && MCCards.artBlockHtml) {
+      var pickR = recipeById(refuel.getAttribute("data-recipe"));
+      var art = el("a", "today-art");
+      art.href = "recipe.html?id=" + encodeURIComponent(pickR ? pickR.recipe_id : "");
+      art.setAttribute("aria-hidden", "true");
+      art.tabIndex = -1;
+      art.innerHTML = MCCards.artBlockHtml(pickR || {}, "");
+      card.classList.add("has-art");
+      card.appendChild(art);
+    }
     card.appendChild(el("p", "home-hero-eyebrow", "Today · " + DAY_LONG[code]));
     if (workoutBadge) card.appendChild(el("div", "today-workout-badge", esc(workoutBadge)));
     if (refuel) card.appendChild(refuel);

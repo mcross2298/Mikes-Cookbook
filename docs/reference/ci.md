@@ -328,6 +328,15 @@ anything reaching production):
       `qt-dot` exemption was itself proven to have teeth: stripping the dots'
       floor takes the count to 76, over the ceiling, rather than being hidden
       by the exemption.
+      **The owner's standard, 48 / 8 / 13 (Cookbook design pass, CK1–CK5,
+      `docs/design-roadmap.md`).** The floor rose from 44px to **48px**
+      (`FLOOR`), and two passes were added with their own ratchets: controls
+      **under 8px apart** (`GAP`, `SPACING_KNOWN`; the segments of one bar are
+      exempt through `SPACING_EXEMPT`, and a fixed or sticky bar is measured
+      against itself) and text **under 13px** (`TEXT_FLOOR`, `TEXT_KNOWN`,
+      one finding per route, class and size). Text inputs are measured by
+      height only. Seeded at CK1 at 95 targets, 65 overlay, 19 spacing and
+      94 text findings; every ceiling is 0 after CK5.
   24. `tools/build-sw.py --check` — precache list is current.
   25. Shared-module drift vs the 4-Weeks-to-Open- canonical copies (LS-1).
   26. `tools/check-auth-parity.js` (#181, owner decision 2026-12-09) — runs in

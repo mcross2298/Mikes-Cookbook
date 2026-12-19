@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /* Accessibility gate — renders every screen and standalone page and fails
-   on a touch-target regression.
+   on a touch-target, spacing or text-size regression (48px controls, 8px
+   apart, 13px text: the owner's standard since CK1, docs/design-roadmap.md).
 
    Loosely ported from Cross-Household-'s scripts/check-a11y.mjs (VOC/VOA
    Kaizen audit, initiative C-I1) — same "measure, don't assume"
@@ -52,24 +53,23 @@ import { extname, join, normalize } from 'node:path';
 const PORT = +(process.env.PORT || 8098);
 const ROOT = process.cwd();
 
+/* The owner's standard (Dec 13, 2026, "Beyond the fixes"): controls 48px
+   with 8px between them, text 13px. Raised from a 44px floor with no spacing
+   or text check by docs/design-roadmap.md's CK1; every ceiling below was
+   re-seeded at the count measured that day and may only fall. */
+const FLOOR = 48;
+const GAP = 8;
+const TEXT_FLOOR = 13;
+
+/* Pairs closer than 8px that are known-good, each with a reason. */
+const SPACING_EXEMPT = [
+  { match: /^(tab|subtab|serving-opt|scale-mode-tab)( active)?$/, why: 'segments of one bar (the tab bar, the recipe sub-tabs, a segmented toggle): each is a full 48px target and they abut by design, like a native segmented control' }
+];
+
 /* Known-good exemptions, each with a reason and a numeric check — not just
    a class-name match, so an exemption can't accidentally hide a REAL
    regression that happens to share a class with an intentional one. */
 const TARGET_EXEMPT = [
-  {
-    // The card heart/add-to-plan pair (cookbook.css's Phase 3 + wave-6
-    // comment above the shared floor rule): stacked 40px apart center to
-    // center, so each is deliberately capped to 40px tall (not the full
-    // 44) to avoid a floor overlap that would steal the other's edge
-    // taps. Excludes the recipe-page header pills (.r-fav/.r-plan), which
-    // aren't part of that pair and have no such cap — a genuine miss on
-    // those, or a plan-toggle that regresses back to having NO floor at
-    // all (its pre-wave-6 shape, real 34x34 with nothing to catch it),
-    // still fails: only the exact intentional 40x44 shape passes.
-    match: /\b(fav|plan)-toggle\b/,
-    ok: (t) => !/\br-(fav|plan)\b/.test(t.cls) && t.h >= 40 && t.w >= 44,
-    why: 'card heart/add-to-plan pair capped to 40px tall by design — a full 44 floor on each would overlap its stacked sibling'
-  },
   {
     // The Quick Tour's 12-step pager dots (end-to-end audit, anomaly A-05).
     // Twelve 44px-wide targets need 528px; this gate measures at 390px, so
@@ -81,7 +81,7 @@ const TARGET_EXEMPT = [
     // entirely (back to a real 8x8) or whose row gap shrinks below the floor
     // width still fails, because only >=44 tall AND >=28 wide passes.
     match: /\bqt-dot\b/,
-    ok: (t) => t.h >= 44 && t.w >= 28,
+    ok: (t) => t.h >= 48 && t.w >= 28,
     why: 'a 12-step pager cannot give every dot a 44px width at 390px; height is full and the 28px floors tile the row with no dead space'
   }
 ];
@@ -137,6 +137,8 @@ const routes = [
 ];
 
 const failures = [];
+const spacingFailures = [];
+const textFailures = [];
 const jsErrors = [];
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
 const page = await ctx.newPage();
@@ -150,7 +152,7 @@ for (const route of routes) {
   if (route.url.includes('#')) await page.reload({ waitUntil: 'networkidle' });
   await page.waitForTimeout(200);
 
-  const targets = await page.evaluate(() => {
+  const { targets, spacing, smallText } = await page.evaluate(({ FLOOR, TEXT_FLOOR, GAP }) => {
     const found = [];
     document.querySelectorAll('button,a[href],input,select,[role=button]').forEach(el => {
       const cs = getComputedStyle(el);
@@ -165,18 +167,74 @@ for (const route of routes) {
       const hasFloor = before.content !== 'none' && before.position === 'absolute';
       const effW = hasFloor ? Math.max(r.width, parseFloat(before.width) || 0) : r.width;
       const effH = hasFloor ? Math.max(r.height, parseFloat(before.height) || 0) : r.height;
-      if (effH < 44 || effW < 44) {
+      // A text field is tapped anywhere along its width, so only its height has a floor.
+      const isField = /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) && !/^(checkbox|radio)$/.test(el.type);
+      if (effH < FLOOR - 0.5 || (!isField && effW < FLOOR - 0.5)) {
         found.push({ cls: (el.className.toString() || el.tagName).slice(0, 40),
           h: Math.round(effH), w: Math.round(effW),
           label: (el.textContent || el.getAttribute('aria-label') || el.id || '').trim().slice(0, 30) });
       }
     });
-    return found;
-  });
+
+    /* 8px spacing: two controls side by side, or stacked where either is
+       narrower than a list row, sit at least GAP apart (the same rule as
+       Cross-Household-'s scripts/check-a11y.mjs). Nested controls, off-screen
+       and hidden ones are skipped, and a control on a fixed or sticky bar is
+       never paired with the page scrolling under it. */
+    const ctl = [...document.querySelectorAll('button,a[href],input,select,textarea,[role=button]')].filter(e => {
+      if (!e.checkVisibility({ visibilityProperty: true })) return false;
+      const r = e.getBoundingClientRect();
+      return r.width && r.height && r.left >= -1 && r.right <= innerWidth + 1 && r.bottom > 0 && r.top < innerHeight * 4;
+    });
+    const box = ctl.map(e => e.getBoundingClientRect());
+    const fixedOf = e => { for (let n = e; n && n !== document.body; n = n.parentElement) {
+      const p = getComputedStyle(n).position; if (p === 'fixed' || p === 'sticky') return n; } return null; };
+    const bar = ctl.map(fixedOf);
+    const name = e => (e.className.toString() || e.tagName).slice(0, 40);
+    const spacing = [];
+    for (let i = 0; i < ctl.length; i++) for (let j = i + 1; j < ctl.length; j++) {
+      if (ctl[i].contains(ctl[j]) || ctl[j].contains(ctl[i]) || bar[i] !== bar[j]) continue;
+      const a = box[i], b = box[j];
+      const vo = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+      const ho = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+      let gap = null;
+      if (vo > 4) gap = Math.max(b.left - a.right, a.left - b.right);
+      else if (ho > 4 && Math.min(a.width, b.width) < Math.min(200, innerWidth * 0.5)) gap = Math.max(b.top - a.bottom, a.top - b.bottom);
+      if (gap !== null && gap >= -0.5 && gap < GAP - 0.5) spacing.push({ a: name(ctl[i]), b: name(ctl[j]), gap: +gap.toFixed(1) });
+    }
+
+    /* 13px text: an element holding its own text, visible, set smaller than
+       the floor. Computed font-size is exact on every runner. */
+    const smallText = [];
+    for (const e of document.body.querySelectorAll('*')) {
+      if (e.closest('svg') || /^(SCRIPT|STYLE|NOSCRIPT)$/.test(e.tagName)) continue;
+      const own = [...e.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').replace(/[\s\u200b]/g, '');
+      if (!own) continue;
+      const px = parseFloat(getComputedStyle(e).fontSize) || 0;
+      if (px >= TEXT_FLOOR - 0.01 || !e.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue;
+      const r = e.getBoundingClientRect();
+      if (!r.width || !r.height) continue;
+      smallText.push({ cls: (e.className.toString() || e.tagName).slice(0, 40), px, label: own.slice(0, 24) });
+    }
+    return { targets: found, spacing, smallText };
+  }, { FLOOR, TEXT_FLOOR, GAP });
 
   for (const t of targets) {
     if (TARGET_EXEMPT.some(e => e.match.test(t.cls) && (!e.ok || e.ok(t)))) continue;
-    failures.push(`[target] ${route.name} .${t.cls} — ${t.h}x${t.w}px, needs 44 ("${t.label}")`);
+    failures.push(`[target] ${route.name} .${t.cls} — ${t.h}x${t.w}px, needs ${FLOOR} ("${t.label}")`);
+  }
+  // Counted per (route, class pair) and (route, class, size), not per
+  // element: a grid of 318 cards is one finding, not 318.
+  for (const p of spacing) {
+    if (SPACING_EXEMPT.some(e => e.match.test(p.a) && e.match.test(p.b))) continue;
+    spacingFailures.push(`[spacing] ${route.name} .${p.a} / .${p.b} — under ${GAP}px apart`);
+  }
+  const seenText = new Set();
+  for (const t of smallText) {
+    const key = `${t.cls}|${t.px}`;
+    if (seenText.has(key)) continue;
+    seenText.add(key);
+    textFailures.push(`[text] ${route.name} .${t.cls} — ${t.px}px ("${t.label}")`);
   }
 }
 await ctx.close();
@@ -265,7 +323,7 @@ for (const width of [390, 320]) {
       overlayFailures.push(`[open] ${ov.name} @${width} — could not be opened (${String(e.message).split('\n')[0]})`);
     }
     if (opened) {
-      const found = await p.evaluate((rootSel) => {
+      const found = await p.evaluate(({ rootSel, FLOOR }) => {
         const root = document.querySelector(rootSel);
         const out = [];
         root.querySelectorAll('button,a[href],input,select,textarea,[role=button]').forEach(el => {
@@ -281,11 +339,11 @@ for (const width of [390, 320]) {
           const label = (el.textContent || el.getAttribute('aria-label') || el.placeholder || el.id || '').trim().slice(0, 30);
           // A text field is tapped anywhere along its width, so only its height has a floor.
           const isField = /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName);
-          if (effH < 44 || (!isField && effW < 44)) out.push({ kind: 'target', cls, label, h: Math.round(effH), w: Math.round(effW) });
+          if (effH < FLOOR - 0.5 || (!isField && effW < FLOOR - 0.5)) out.push({ kind: 'target', cls, label, h: Math.round(effH), w: Math.round(effW) });
           if (r.right > innerWidth + 0.5) out.push({ kind: 'offscreen', cls, label, over: Math.round(r.right - innerWidth) });
         });
         return out;
-      }, ov.root);
+      }, { rootSel: ov.root, FLOOR });
       // Counted per (overlay, width, kind, control class), not per label:
       // Plan my week fills its grid at random, so a per-title count would
       // move between runs of the same tree. The first label is kept for
@@ -297,7 +355,7 @@ for (const width of [390, 320]) {
         if (t.kind === 'target' && TARGET_EXEMPT.some(e => e.match.test(t.cls) && (!e.ok || e.ok(t)))) continue;
         seen.add(key);
         if (t.kind === 'target') {
-          overlayFailures.push(`[target] ${ov.name} @${width} .${t.cls} — ${t.h}x${t.w}px, needs 44 ("${t.label}")`);
+          overlayFailures.push(`[target] ${ov.name} @${width} .${t.cls} — ${t.h}x${t.w}px, needs ${FLOOR} ("${t.label}")`);
         } else {
           overlayFailures.push(`[offscreen] ${ov.name} @${width} .${t.cls} — ${t.over}px past the screen edge ("${t.label}")`);
         }
@@ -339,7 +397,15 @@ if (jsErrors.length) {
    Lowered 59 -> 8 by fleet audit C-PLAT-003 (main measured 55): the back
    links, banner dismiss, Home's top-bar chips, the floating Home/Back pills,
    the tracker's search bar and icons, and the segmented toggles and chips. */
-const KNOWN_FAILURES = 8;
+/* Re-seeded 8 -> 95 by CK1 (docs/design-roadmap.md) when the floor rose from
+   44px to the owner's 48px: the same tree measured 8 at 44. */
+/* Re-seeded 8 -> 95 by CK1 (docs/design-roadmap.md) when the floor rose from
+   44px to the owner's 48px: the same tree measured 8 at 44. Lowered 95 -> 4
+   by CK2: one --tap token in cookbook.css, the tracker's icons, the card
+   heart and plan pair. The four left are the recipe header's Save and
+   + Week pills, which CK5 replaces. Lowered 4 -> 0 by CK5: the heart is
+   a 48px circle on the hero, + Week a 48px icon beside Start cooking. */
+const KNOWN_FAILURES = 0;
 
 const unique = [...new Set(failures)];
 console.log(`check-a11y: ${unique.length} touch-target problem(s) across ${routes.length} routes ` +
@@ -347,7 +413,7 @@ console.log(`check-a11y: ${unique.length} touch-target problem(s) across ${route
 for (const f of unique) console.log('  • ' + f);
 if (unique.length > KNOWN_FAILURES) {
   console.error(`\ncheck-a11y: ${unique.length} exceeds the recorded ceiling of ${KNOWN_FAILURES} — ` +
-    'a control regressed under the 44px floor. Fix it, or if it\'s a deliberate, reasoned ' +
+    `a control regressed under the ${FLOOR}px floor. ` + ' Fix it, or if it\'s a deliberate, reasoned ' +
     'exception, add it to TARGET_EXEMPT above rather than raising this number.\n');
   process.exit(1);
 }
@@ -362,14 +428,32 @@ if (unique.length > KNOWN_FAILURES) {
    quietly turn this pass into a no-op. Lowered 24 -> 6 by #168, which
    cleared every Plan my week control; what's left is Add Recipe's accent
    swatches and its "+ Add ingredient" button. */
-const OVERLAY_KNOWN = 6;
+/* Re-seeded 6 -> 65 by CK1 when the floor rose from 44px to 48px. */
+/* Re-seeded 6 -> 65 by CK1 when the floor rose from 44px to 48px; lowered
+   65 -> 0 by CK2. */
+const OVERLAY_KNOWN = 0;
 const overlayUnique = [...new Set(overlayFailures)];
 console.log(`\ncheck-a11y: ${overlayUnique.length} overlay problem(s) across ${overlays.length} overlays x 2 widths ` +
   `(ratchet ceiling: ${OVERLAY_KNOWN})`);
 for (const f of overlayUnique) console.log('  • ' + f);
 if (overlayUnique.length > OVERLAY_KNOWN) {
   console.error(`\ncheck-a11y: ${overlayUnique.length} overlay problems exceeds the recorded ceiling of ${OVERLAY_KNOWN} — ` +
-    'a control inside a sheet regressed under the 44px floor or off the screen edge.\n');
+    `a control inside a sheet regressed under the ${FLOOR}px floor or off the screen edge.\n`);
   process.exit(1);
 }
-console.log('check-a11y: within both ratchet ceilings, no JS errors.');
+/* CK1 (docs/design-roadmap.md): 8px spacing and the 13px text floor, each
+   its own ratchet, counted per route and control class. */
+const SPACING_KNOWN = 0;   // CK1 measured 19; CK2 cleared them
+const TEXT_KNOWN = 0;      // CK1 measured 94; CK2 raised every size under 13px
+let extraFail = false;
+for (const [label, list, ceiling] of [['spacing', spacingFailures, SPACING_KNOWN], ['text', textFailures, TEXT_KNOWN]]) {
+  const u = [...new Set(list)];
+  console.log(`\ncheck-a11y: ${u.length} ${label} problem(s) across ${routes.length} routes (ratchet ceiling: ${ceiling})`);
+  for (const f of u) console.log('  • ' + f);
+  if (u.length > ceiling) {
+    console.error(`\ncheck-a11y: ${u.length} ${label} problems exceeds the recorded ceiling of ${ceiling}.\n`);
+    extraFail = true;
+  }
+}
+if (extraFail) process.exit(1);
+console.log('check-a11y: within every ratchet ceiling, no JS errors.');

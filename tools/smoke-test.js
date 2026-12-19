@@ -315,7 +315,7 @@ const ok = (n, c) => { console.log((c ? 'PASS ' : 'FAIL ') + n); if (!c) fails++
     await page.goto(B + '/recipe.html?id=' + id, { waitUntil: 'networkidle' });
     await page.waitForTimeout(300);
     const cookBox = await page.locator('#header .r-cook').boundingBox().catch(() => null);
-    ok('header cook (' + vp.width + '): ▸ Cook is above the fold on the default tab',
+    ok('header cook (' + vp.width + '): Start cooking is above the fold on the default tab',
       !!cookBox && cookBox.y >= 0 && cookBox.y + cookBox.height <= vp.height && cookBox.x + cookBox.width <= vp.width);
     await page.locator('#header .r-cook').click();
     await page.waitForTimeout(300);
@@ -363,7 +363,20 @@ const ok = (n, c) => { console.log((c ? 'PASS ' : 'FAIL ') + n); if (!c) fails++
     await page.waitForTimeout(300);
     ok('timer: survives a full navigation to the shell',
       await page.locator('.mc-rail .mc-pill').count() === 1);
-    ok('timer: rail clears the tab bar', await page.locator('.mc-rail.on-shell').count() === 1);
+    ok('timer: on the shell it is a chip inside the tab bar, between Cookbook and Tracker (CK4)',
+      await page.evaluate(() => {
+        var r = document.querySelector('#app-tab-bar > .mc-rail.in-tabbar');
+        return !!r && r.previousElementSibling && r.previousElementSibling.id === 'tab-cookbook' &&
+          r.nextElementSibling && r.nextElementSibling.id === 'tab-tracker';
+      }));
+    ok('timer: the chip takes no room above the tab bar',
+      await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--mc-rail-h').trim()) === '0px');
+    await page.evaluate(() => MCTimers.start({ label: 'Second', seconds: 600 }));
+    await page.waitForTimeout(300);
+    ok('timer: two timers show one chip (the soonest) and +1',
+      await page.locator('#app-tab-bar .mc-pill').count() === 1 &&
+      (await page.locator('#app-tab-bar .mc-pill-more').innerText()).trim() === '+1');
+    await page.evaluate(() => { var t = MCTimers.list().find(x => x.label === 'Second'); if (t) MCTimers.cancel(t.id); });
   } else {
     console.log('SKIP timer chip tests — no duration in this recipe\'s steps');
   }
@@ -1017,8 +1030,9 @@ const ok = (n, c) => { console.log((c ? 'PASS ' : 'FAIL ') + n); if (!c) fails++
     await photoPage.locator('.rc-band.has-photo').count() > 0);
   await photoPage.locator('#screen-recipes .search-box').fill('chicken');
   await photoPage.waitForTimeout(300);
-  ok('cards: recipes without a photo still show the emoji band unchanged',
-    await photoPage.locator('.rc-band:not(.has-photo) .rc-icon').count() > 0);
+  ok('cards: recipes without a photo show their dish category\'s food art (CK3)',
+    await photoPage.locator('.rc-band.has-art svg.food-art').count() > 0 &&
+    await photoPage.locator('.rc-band.has-art .rc-icon').count() === 0);
 
   // The seeded photo above was a raw legacy base64 string, and the goto()
   // just above was mc-photos.js's FIRST-EVER boot on this fresh context, so
@@ -1059,13 +1073,23 @@ const ok = (n, c) => { console.log((c ? 'PASS ' : 'FAIL ') + n); if (!c) fails++
   await photoPage.waitForTimeout(300);
   ok('hero: no JS errors', errs2.length === 0 || (console.log(errs2), false));
   ok('hero: renders the cover photo', await photoPage.locator('#hero .r-hero-img').count() === 1);
-  ok('hero: eyebrow "add photo" hidden once the hero owns display',
-    await photoPage.locator('.r-eyebrow .r-photo').count() === 0);
+  ok('hero: the header\'s "add photo" icon is hidden once the hero owns display',
+    await photoPage.locator('.r-quiet .r-photo').count() === 0);
 
   await photoPage.goto(B + '/recipe.html?id=' + noPhotoId, { waitUntil: 'networkidle' });
   await photoPage.waitForTimeout(300);
-  ok('hero: renders nothing for a recipe with no photo',
-    await photoPage.evaluate(() => document.getElementById('hero').offsetHeight) === 0);
+  ok('hero: a recipe with no photo opens on its dish category\'s art (CK5)',
+    await photoPage.evaluate(() => {
+      var h = document.getElementById('hero');
+      return h.offsetHeight >= 200 && !!h.querySelector('.r-hero-art svg.food-art') && !h.querySelector('.r-hero-img');
+    }));
+  ok('hero: Back, the heart and the title sit on the hero',
+    await photoPage.locator('#hero .r-back').count() === 1 &&
+    await photoPage.locator('#hero .r-fav').count() === 1 &&
+    await photoPage.locator('#hero h1.r-title').count() === 1);
+  ok('hero: the header no longer sticks; only the sub-tabs do',
+    await photoPage.evaluate(() => getComputedStyle(document.getElementById('header')).position !== 'sticky' &&
+      getComputedStyle(document.querySelector('.subtabs')).position === 'sticky'));
 
   // A NEW cover write (as opposed to the migrated one above) goes straight
   // to IndexedDB and never touches mc-cookbook:photos at all — and a
