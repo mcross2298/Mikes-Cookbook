@@ -211,6 +211,13 @@ anything reaching production):
       issue. The guard now counts every commit of the pushed head's PR as covered
       and retries a PR-less lookup before opening anything. The old inline logic
       fails 3 of its 10 assertions, including the #184 case.
+  19c. `tools/test-gated-sw.js` — `live-qa.yml`'s "live site is the gated
+      build" check (C-S3-007) pipes the live `sw.js` through
+      `tools/gated-sw.js`. Added after false alarm #202: the check grepped for
+      `CACHE_NAME = '...'`, but the deploy minifies `sw.js` to
+      `CACHE_NAME="mc-cookbook-ci-N"`, so every gated deploy read as the legacy
+      branch build. The test reads both spellings, refuses the committed and
+      market names, and fails if the workflow step goes back to its own grep.
   20. `tools/check-write-paths.js` — no `localStorage.setItem()` call is left
       inside an empty `catch (e) {}` anywhere in the app's real source (the
       "runtime invisibles" audit, 2026-08-31). Audit C-12 built the right
@@ -373,7 +380,7 @@ node tools/test-quick-tour.js
 node tools/test-executive-summary.js
 node tools/test-fetch-recipe-source.js
 node tools/test-sw-strategy.js && node tools/test-mc-export.js
-node tools/test-main-guard.js
+node tools/test-main-guard.js && node tools/test-gated-sw.js
 node tools/check-write-paths.js && node tools/test-manifest.js
 python3 tools/build-sw.py --check && node tools/build-data.js --check
 ```

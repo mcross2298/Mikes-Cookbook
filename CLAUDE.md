@@ -469,7 +469,7 @@ node tools/test-quick-tour.js
 node tools/test-executive-summary.js
 node tools/test-fetch-recipe-source.js
 node tools/test-sw-strategy.js && node tools/test-mc-export.js
-node tools/test-main-guard.js
+node tools/test-main-guard.js && node tools/test-gated-sw.js
 node tools/check-write-paths.js && node tools/test-manifest.js
 node tools/check-auth-parity.js --canonical <dir with 4-Weeks-to-Open-'s mc-supabase.js + mc-account.js + mc-sync.js>
 python3 tools/build-sw.py --check && node tools/build-data.js --check
