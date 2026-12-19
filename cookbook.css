@@ -1195,17 +1195,20 @@ body {
 
 /* Refuel pick (Pillar G1) — sits inside the Today card on a training day
    with no dinner planned. One recipe, one reason, one primary action. */
-.refuel {
-  margin: 4px 0 12px; padding: 12px 14px; border-radius: 12px;
-  background: rgba(var(--accent-rgb), 0.10); border: 1px solid rgba(var(--accent-rgb), 0.32);
-}
+.refuel { margin: 4px 0 12px; }
+/* CK4: with the pick on show, its art is the card's top edge, full bleed. */
+.today-card.has-art { padding-top: 0; }
+.today-art { display: block; margin: 0 -20px 18px; height: 132px; }
+.today-art .food-art-block { height: 100%; border-bottom: 1px solid rgba(var(--accent-rgb), 0.28); }
+.today-art .food-art { max-width: 230px; }
 .refuel-eyebrow {
   margin: 0 0 4px; font-size: 13px; font-weight: 800; text-transform: uppercase;
   letter-spacing: 0.06em; color: var(--accent);
 }
 .refuel-title {
-  display: flex; align-items: center; min-height: var(--tap); font-size: 16px; font-weight: 800;
-  color: var(--on-dark); text-decoration: none; line-height: 1.3;
+  display: flex; align-items: center; min-height: var(--tap); width: 100%;
+  font-family: var(--serif); font-size: 24px; font-weight: 700;
+  color: var(--on-dark); text-decoration: none; line-height: 1.2;
 }
 .refuel-reason { margin: 2px 0 12px; font-size: 13px; color: var(--on-dark-dim); line-height: 1.45; }
 .refuel-actions { display: flex; gap: 8px; }
@@ -1950,6 +1953,26 @@ body.cooking .home-fab { display: none; } /* hide the Home anchor while cooking 
 .mc-rail.empty { display: none; }
 /* On the shell the tab bar owns the bottom edge, so the rail stacks above it. */
 .mc-rail.on-shell { bottom: calc(var(--tab-h, 64px) + env(safe-area-inset-bottom)); }
+
+/* CK4: on the shell the rail is a chip in the tab bar, between Cookbook and
+   Tracker. One timer (the soonest) and a +N count; the rest are a tap away
+   on the recipe page. */
+.mc-rail.in-tabbar {
+  position: static; z-index: auto; flex: 0 1 auto; min-width: 0;
+  padding: 6px 0; overflow: visible; align-items: center;
+}
+.mc-rail.in-tabbar .mc-pill {
+  min-height: var(--tap); max-width: 46vw; padding: 4px 34px 4px 8px; gap: 8px;
+  box-shadow: none;
+}
+.mc-rail.in-tabbar .mc-pill-time { font-size: 16px; }
+.mc-rail.in-tabbar .mc-pill-label { max-width: 11ch; }
+.mc-rail.in-tabbar .mc-pill-ring { width: 22px; height: 22px; }
+.mc-pill-more {
+  position: absolute; top: -6px; right: -6px; min-width: 22px; height: 22px; padding: 0 6px;
+  border-radius: 11px; background: var(--accent); color: #1a1208;
+  font-size: 13px; font-weight: 800; line-height: 22px; text-align: center;
+}
 
 .mc-pill {
   position: relative; flex: 0 0 auto;

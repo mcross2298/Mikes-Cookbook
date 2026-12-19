@@ -363,7 +363,20 @@ const ok = (n, c) => { console.log((c ? 'PASS ' : 'FAIL ') + n); if (!c) fails++
     await page.waitForTimeout(300);
     ok('timer: survives a full navigation to the shell',
       await page.locator('.mc-rail .mc-pill').count() === 1);
-    ok('timer: rail clears the tab bar', await page.locator('.mc-rail.on-shell').count() === 1);
+    ok('timer: on the shell it is a chip inside the tab bar, between Cookbook and Tracker (CK4)',
+      await page.evaluate(() => {
+        var r = document.querySelector('#app-tab-bar > .mc-rail.in-tabbar');
+        return !!r && r.previousElementSibling && r.previousElementSibling.id === 'tab-cookbook' &&
+          r.nextElementSibling && r.nextElementSibling.id === 'tab-tracker';
+      }));
+    ok('timer: the chip takes no room above the tab bar',
+      await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--mc-rail-h').trim()) === '0px');
+    await page.evaluate(() => MCTimers.start({ label: 'Second', seconds: 600 }));
+    await page.waitForTimeout(300);
+    ok('timer: two timers show one chip (the soonest) and +1',
+      await page.locator('#app-tab-bar .mc-pill').count() === 1 &&
+      (await page.locator('#app-tab-bar .mc-pill-more').innerText()).trim() === '+1');
+    await page.evaluate(() => { var t = MCTimers.list().find(x => x.label === 'Second'); if (t) MCTimers.cancel(t.id); });
   } else {
     console.log('SKIP timer chip tests — no duration in this recipe\'s steps');
   }

@@ -387,7 +387,17 @@
     railEl.setAttribute("aria-label", "Kitchen timers");
     var main = document.querySelector("main.app");
     if (main && main.getAttribute("data-tabbar") === "shell") railEl.classList.add("on-shell");
-    document.body.appendChild(railEl);
+    // CK4: on the shell the timer is a chip inside the tab bar, between its
+    // two tabs, showing the soonest timer and a count of the rest. A page
+    // with no tab bar (recipe, collection, Cooking Mode) keeps the rail.
+    var bar = railEl.classList.contains("on-shell") && document.getElementById("app-tab-bar");
+    var firstTab = bar && bar.querySelector(".tab");
+    if (firstTab) {
+      railEl.classList.add("in-tabbar");
+      bar.insertBefore(railEl, firstTab.nextSibling);
+    } else {
+      document.body.appendChild(railEl);
+    }
     renderRail();
   }
 
@@ -430,14 +440,28 @@
       // textContent, not innerHTML — no re-escaping needed and none of the
       // markup in the full render below is reconstructed here.
       if (labelEl) labelEl.textContent = t.paused ? "Paused · " + t.label : t.label;
-      pill.setAttribute("aria-label", pillAriaLabel(t));
+      var moreEl = pill.querySelector(".mc-pill-more");
+      pill.setAttribute("aria-label", pillAriaLabel(t) +
+        (moreEl ? ", and " + moreEl.textContent.slice(1) + " more timer" + (moreEl.textContent === "+1" ? "" : "s") : ""));
+    });
+  }
+
+  // The tab-bar chip's one timer: a ringing one first (it wants dismissing),
+  // then the running one with the least time left, then a paused one.
+  function soonest(timers) {
+    var rank = function (t) { return t.ringing ? 0 : t.paused ? 2 : 1; };
+    return timers.slice().sort(function (a, b) {
+      return rank(a) - rank(b) || a.remainingMs - b.remainingMs;
     });
   }
 
   function renderRail() {
     if (!railEl) return;
-    var timers = list();
-    var ids = timers.map(function (t) { return t.id; }).join(",");
+    var all = list();
+    var inBar = railEl.classList.contains("in-tabbar");
+    var timers = inBar && all.length ? soonest(all).slice(0, 1) : all;
+    var more = inBar ? all.length - timers.length : 0;
+    var ids = timers.map(function (t) { return t.id; }).join(",") + (more ? "+" + more : "");
     railEl.classList.toggle("empty", timers.length === 0);
     if (!timers.length) {
       railEl.innerHTML = "";
@@ -487,10 +511,19 @@
       });
       pill.appendChild(x);
 
+      if (more) {
+        var badge = document.createElement("span");
+        badge.className = "mc-pill-more";
+        badge.textContent = "+" + more;
+        pill.appendChild(badge);
+        pill.setAttribute("aria-label", pillAriaLabel(t) + ", and " + more + " more timer" + (more > 1 ? "s" : ""));
+      }
+
       railEl.appendChild(pill);
     });
 
-    document.documentElement.style.setProperty("--mc-rail-h", railEl.offsetHeight + "px");
+    // In the tab bar the chip takes no room above it, so nothing has to clear it.
+    document.documentElement.style.setProperty("--mc-rail-h", (inBar ? 0 : railEl.offsetHeight) + "px");
   }
 
   /* ── wake-ups ───────────────────────────────────────────────────────────
