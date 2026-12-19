@@ -1017,8 +1017,9 @@ const ok = (n, c) => { console.log((c ? 'PASS ' : 'FAIL ') + n); if (!c) fails++
     await photoPage.locator('.rc-band.has-photo').count() > 0);
   await photoPage.locator('#screen-recipes .search-box').fill('chicken');
   await photoPage.waitForTimeout(300);
-  ok('cards: recipes without a photo still show the emoji band unchanged',
-    await photoPage.locator('.rc-band:not(.has-photo) .rc-icon').count() > 0);
+  ok('cards: recipes without a photo show their dish category\'s food art (CK3)',
+    await photoPage.locator('.rc-band.has-art svg.food-art').count() > 0 &&
+    await photoPage.locator('.rc-band.has-art .rc-icon').count() === 0);
 
   // The seeded photo above was a raw legacy base64 string, and the goto()
   // just above was mc-photos.js's FIRST-EVER boot on this fresh context, so

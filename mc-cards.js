@@ -261,6 +261,114 @@
     return group ? RECIPE_ICON_SVGS[group] : DEFAULT_RECIPE_ICON;
   }
 
+
+  /* ── Food art (docs/design-roadmap.md, CK3) ─────────────────────────────
+     The Cookbook had no food on screen: no recipe authors a photo, so cards
+     showed an emoji band and recipe.html's hero rendered nothing. One flat
+     illustration per dish category (the 11 in cookbook-home.js's
+     CATEGORY_ORDER, plus a plate for anything else), drawn over the recipe's
+     own accent gradient, so 318 recipes read as food and still differ.
+     artFor() never stands in for photoFor(): every surface asks for the
+     photo first and shows this only when there is none, so the first real
+     photo of a dish replaces its art with no code change. */
+  var INK = "#2b1d14", CREAM = "#fbecc8", YOLK = "#f3b63a", LEAF = "#7fa04a",
+      LEAF2 = "#a6c36a", RED = "#c2412d", BROWN = "#8a4b25", WHITE = "#fff8ee";
+  var ART = {
+    "Breakfast":
+      '<ellipse cx="56" cy="40" rx="34" ry="17" fill="' + INK + '" opacity=".82"/>' +
+      '<rect x="88" y="35" width="28" height="7" rx="3.5" fill="' + INK + '" opacity=".82"/>' +
+      '<path d="M32 38c0-7 9-11 15-9 6-4 15 0 14 7 4 5-2 11-9 10-5 4-15 3-17-2-5 0-6-4-3-6z" fill="' + WHITE + '"/>' +
+      '<circle cx="45" cy="37" r="5.5" fill="' + YOLK + '"/>' +
+      '<path d="M58 43c1-6 9-9 14-6 6-1 10 5 6 9-1 5-10 6-14 3-5 1-8-3-6-6z" fill="' + WHITE + '"/>' +
+      '<circle cx="67" cy="42" r="4.5" fill="' + YOLK + '"/>',
+    "Salads & Slaws":
+      '<path d="M22 34h76c0 18-17 28-38 28S22 52 22 34z" fill="' + INK + '" opacity=".82"/>' +
+      '<ellipse cx="44" cy="31" rx="13" ry="8" fill="' + LEAF + '"/>' +
+      '<ellipse cx="62" cy="28" rx="14" ry="9" fill="' + LEAF2 + '"/>' +
+      '<ellipse cx="78" cy="32" rx="12" ry="7" fill="' + LEAF + '"/>' +
+      '<circle cx="53" cy="27" r="4" fill="' + RED + '"/><circle cx="72" cy="26" r="3.5" fill="' + RED + '"/>' +
+      '<circle cx="64" cy="33" r="3" fill="' + CREAM + '"/>',
+    "Soups, Stews & Chilis":
+      '<path d="M46 14c-4 4 4 6 0 10M60 10c-4 4 4 6 0 10M74 14c-4 4 4 6 0 10" stroke="' + WHITE + '" stroke-width="2.4" stroke-linecap="round" fill="none" opacity=".85"/>' +
+      '<rect x="28" y="30" width="64" height="30" rx="8" fill="' + INK + '" opacity=".82"/>' +
+      '<rect x="18" y="33" width="14" height="5" rx="2.5" fill="' + INK + '" opacity=".82"/>' +
+      '<rect x="88" y="33" width="14" height="5" rx="2.5" fill="' + INK + '" opacity=".82"/>' +
+      '<ellipse cx="60" cy="31" rx="30" ry="5" fill="' + RED + '"/>' +
+      '<circle cx="50" cy="30" r="2.2" fill="' + CREAM + '"/><circle cx="66" cy="31" r="2.2" fill="' + LEAF + '"/>',
+    "Casseroles & Bakes":
+      '<rect x="18" y="24" width="84" height="38" rx="7" fill="' + INK + '" opacity=".82"/>' +
+      '<rect x="25" y="28" width="70" height="27" rx="4" fill="' + YOLK + '"/>' +
+      '<path d="M25 36c8-5 14 4 22-1s14 4 22-1 14 4 26-1" stroke="' + BROWN + '" stroke-width="2.4" fill="none" opacity=".7"/>' +
+      '<circle cx="38" cy="45" r="3.5" fill="' + LEAF + '"/><circle cx="58" cy="41" r="3.5" fill="' + RED + '"/>' +
+      '<circle cx="78" cy="46" r="3.5" fill="' + LEAF + '"/>',
+    "Skillets & Stir-Fries":
+      '<ellipse cx="54" cy="42" rx="36" ry="16" fill="' + INK + '" opacity=".82"/>' +
+      '<rect x="88" y="37" width="30" height="7" rx="3.5" fill="' + INK + '" opacity=".82"/>' +
+      '<rect x="34" y="34" width="12" height="7" rx="3" fill="' + BROWN + '"/><rect x="58" y="37" width="12" height="7" rx="3" fill="' + BROWN + '"/>' +
+      '<circle cx="50" cy="44" r="4" fill="' + LEAF + '"/><circle cx="70" cy="46" r="3.6" fill="' + RED + '"/>' +
+      '<circle cx="42" cy="47" r="3" fill="' + YOLK + '"/><circle cx="76" cy="38" r="3" fill="' + LEAF2 + '"/>',
+    "Grilled & Sheet-Pan":
+      '<rect x="16" y="22" width="88" height="40" rx="5" fill="' + INK + '" opacity=".82"/>' +
+      '<path d="M26 22v40M40 22v40M54 22v40M68 22v40M82 22v40M96 22v40" stroke="' + WHITE + '" stroke-opacity=".18" stroke-width="2"/>' +
+      '<path d="M30 34c6-8 24-8 30 0 4 6-2 14-14 14s-20-6-16-14z" fill="' + BROWN + '"/>' +
+      '<path d="M36 36l18 8M38 42l14 6" stroke="' + INK + '" stroke-width="2" opacity=".6"/>' +
+      '<rect x="66" y="40" width="34" height="3" rx="1.5" fill="' + CREAM + '"/>' +
+      '<circle cx="72" cy="41.5" r="4.5" fill="' + RED + '"/><circle cx="83" cy="41.5" r="4.5" fill="' + LEAF + '"/><circle cx="94" cy="41.5" r="4.5" fill="' + YOLK + '"/>',
+    "Sandwiches":
+      '<path d="M26 30c0-10 68-10 68 0v4H26z" fill="' + YOLK + '"/>' +
+      '<path d="M24 35c8 4 14-2 20 2s12-2 18 2 12-2 18 2 10-2 16 0" stroke="' + LEAF + '" stroke-width="4" fill="none" stroke-linecap="round"/>' +
+      '<rect x="26" y="38" width="68" height="6" rx="2" fill="' + RED + '"/>' +
+      '<rect x="26" y="44" width="68" height="5" rx="2" fill="' + CREAM + '"/>' +
+      '<rect x="24" y="49" width="72" height="9" rx="4" fill="' + YOLK + '"/>' +
+      '<ellipse cx="60" cy="62" rx="40" ry="3" fill="' + INK + '" opacity=".35"/>',
+    "Desserts":
+      '<ellipse cx="60" cy="58" rx="38" ry="6" fill="' + INK + '" opacity=".82"/>' +
+      '<path d="M36 54V32l46-10v32z" fill="' + CREAM + '"/>' +
+      '<path d="M36 32l46-10 6 4-46 10z" fill="' + WHITE + '"/>' +
+      '<path d="M82 22l6 4v32l-6-4z" fill="' + YOLK + '" opacity=".75"/>' +
+      '<path d="M36 44l46-10" stroke="' + BROWN + '" stroke-width="2.4" opacity=".55"/>' +
+      '<circle cx="60" cy="25" r="5" fill="' + RED + '"/>',
+    "Salsas & Dips":
+      '<path d="M34 36h52c0 14-11 22-26 22s-26-8-26-22z" fill="' + INK + '" opacity=".82"/>' +
+      '<ellipse cx="60" cy="36" rx="26" ry="5" fill="' + RED + '"/>' +
+      '<circle cx="52" cy="35" r="2.2" fill="' + LEAF2 + '"/><circle cx="64" cy="36" r="2.2" fill="' + CREAM + '"/><circle cx="70" cy="34" r="2" fill="' + LEAF + '"/>' +
+      '<path d="M14 54l14-20 10 22z" fill="' + YOLK + '"/><path d="M92 56l12-22 8 20z" fill="' + YOLK + '"/>',
+    "Sauces":
+      '<path d="M30 30h48v18c0 8-6 14-14 14H44c-8 0-14-6-14-14z" fill="' + INK + '" opacity=".82"/>' +
+      '<rect x="76" y="34" width="32" height="7" rx="3.5" fill="' + INK + '" opacity=".82"/>' +
+      '<ellipse cx="54" cy="31" rx="24" ry="5" fill="' + RED + '"/>' +
+      '<path d="M54 8c0 8 8 10 8 17a8 8 0 01-16 0c0-7 8-9 8-17z" fill="' + RED + '" opacity=".9"/>' +
+      '<circle cx="47" cy="31" r="2" fill="' + LEAF2 + '"/>',
+    "Marinades":
+      '<rect x="44" y="20" width="32" height="42" rx="7" fill="' + WHITE + '" opacity=".88"/>' +
+      '<rect x="49" y="12" width="22" height="9" rx="3" fill="' + INK + '" opacity=".82"/>' +
+      '<rect x="44" y="36" width="32" height="26" rx="7" fill="' + BROWN + '" opacity=".85"/>' +
+      '<path d="M52 44c4-5 8 2 12-3M54 52c4-4 8 2 12-2" stroke="' + LEAF2 + '" stroke-width="2.4" fill="none" stroke-linecap="round"/>' +
+      '<path d="M84 54c4-14 14-20 22-22-2 10-10 20-22 22zM16 56c2-12 10-18 18-20-1 9-8 18-18 20z" fill="' + LEAF + '"/>',
+    "_plate":
+      '<ellipse cx="60" cy="42" rx="34" ry="17" fill="' + WHITE + '" opacity=".9"/>' +
+      '<ellipse cx="60" cy="42" rx="22" ry="10" fill="' + CREAM + '"/>' +
+      '<rect x="14" y="26" width="4" height="34" rx="2" fill="' + INK + '" opacity=".7"/>' +
+      '<rect x="102" y="26" width="4" height="34" rx="2" fill="' + INK + '" opacity=".7"/>'
+  };
+  // Returns the art for one recipe: `svg` (markup, aria-hidden) and the
+  // `category` it was drawn for. Never null: a recipe with no dish_category
+  // (a user recipe, say) gets the plate.
+  function artFor(r) {
+    var cat = r && ART[r.dish_category] ? r.dish_category : "_plate";
+    return {
+      category: cat === "_plate" ? null : cat,
+      svg: '<svg class="food-art" viewBox="0 0 120 70" aria-hidden="true" focusable="false">' + ART[cat] + "</svg>"
+    };
+  }
+  // The same art on its accent gradient, for a host that has no band of its
+  // own (the Today pick, recipe.html's hero). Accent arrives as --art-rgb.
+  function artBlockHtml(r, cls) {
+    var accent = clampAccent((r && r.accent) || "#C87A53");
+    return '<div class="food-art-block' + (cls ? " " + cls : "") + '" style="--art-rgb:' + rgbFromHex(accent) + '">' +
+      artFor(r).svg + "</div>";
+  }
+
   /* ── Photo resolution chain (CI initiative 3, "The Photographic Layer") ──
      `cookbook-home.js`'s own header comment used to read "Recipe cards have
      no photography — recipes-data.js has no image field." Both halves of
@@ -411,10 +519,12 @@
             ? '<span class="rc-photo-chip">📸 Your cook' + (photo.at ? " · " + esc(shortDate(photo.at)) : "") + "</span>"
             : "") +
         "</div>"
-      : '<div class="rc-band">' +
-          '<span class="rc-sheen" style="animation-delay:' + cardSheenDelay(r.recipe_id) + '"></span>' +
-          '<span class="rc-icon">' + recipeIconHtml(r.icon) + "</span>" +
-        "</div>";
+      : opts.art === false
+        ? '<div class="rc-band">' +
+            '<span class="rc-sheen" style="animation-delay:' + cardSheenDelay(r.recipe_id) + '"></span>' +
+            '<span class="rc-icon">' + recipeIconHtml(r.icon) + "</span>" +
+          "</div>"
+        : '<div class="rc-band has-art">' + artFor(r).svg + "</div>";
 
     card.innerHTML =
       bandHtml +
@@ -539,6 +649,8 @@
     hashStr: hashStr,
     rgbFromHex: rgbFromHex,
     clampAccent: clampAccent,
-    photoFor: photoFor
+    photoFor: photoFor,
+    artFor: artFor,
+    artBlockHtml: artBlockHtml
   };
 })();
