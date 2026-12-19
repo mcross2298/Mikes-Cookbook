@@ -247,6 +247,11 @@ decisions on record; they win over anything here.
   an `export` would make the committed file differ from the deployed one.
 - **Photos render through `MCCards.photoFor()` only** — never read `r.photo`
   directly in a new surface.
+- **No photo shows the dish category's art** (`MCCards.artFor()`,
+  `docs/design-roadmap.md`). It never writes a `photo` field and never
+  outranks a photo.
+- **The touch standard is 48px, 8px apart, 13px text** (owner, Dec 13);
+  `cookbook.css`'s `--tap` is the 48. `check-a11y.mjs` gates all three.
 - **Grocery amounts read "as you'd buy"** (owner decision 2026-12-08): never
   "0", never a decimal, counts stay counts. `need` keeps the exact amount.
 - `index.html` loads `mc-fav.js` and `mc-cards.js` before any page controller;

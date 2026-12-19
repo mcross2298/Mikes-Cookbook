@@ -58,4 +58,16 @@ the owner asked for the Cookbook's phases to be finished.
 
 ## Status
 
-In progress on `claude/vibrant-bell-iu1e7q`.
+CK1–CK6 built on `claude/vibrant-bell-iu1e7q` (2026-12-19), in review.
+
+- `check-a11y.mjs`: touch targets 95 -> 0, overlays 65 -> 0, spacing
+  19 -> 0, text 94 -> 0. Every ceiling is 0.
+- Food art: 11 drawings and a plate, in `mc-cards.js`. Cards, Home's
+  Tonight pick and the recipe hero use it; a photo still wins everywhere.
+- Home: the pick is the Today card's own content, under its art. Timers on
+  the shell are one chip in the tab bar.
+- Recipe: the hero always renders; one Start cooking; 48px icons for This
+  Week and a photo; only the sub-tabs stick.
+- Not measured: how the drawings read on a real phone in a kitchen, and
+  whether the owner wants different art for any category. Each drawing is
+  one entry in `ART` in `mc-cards.js`.
