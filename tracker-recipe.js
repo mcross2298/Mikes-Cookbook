@@ -72,7 +72,7 @@
          below 360px so it still fits that gap. Same bottom offset as
          .home-fab/.back-fab, including the timer rail's --mc-rail-h. */
       ".ckr-fab{position:fixed;left:50%;translate:-50% 0;z-index:50;" +
-        "bottom:calc(16px + var(--mc-rail-h, 0px) + env(safe-area-inset-bottom));min-height:44px;box-sizing:border-box;" +
+        "bottom:calc(16px + var(--mc-rail-h, 0px) + env(safe-area-inset-bottom));min-height:48px;box-sizing:border-box;" +
         "display:inline-flex;align-items:center;gap:5px;padding:0 16px;border-radius:999px;border:1px solid var(--accent);" +
         "background:var(--accent);color:#fff;font-size:13px;font-weight:800;letter-spacing:0.03em;cursor:pointer;font-family:inherit;white-space:nowrap;" +
         "box-shadow:0 6px 20px rgba(0,0,0,0.40);transition:transform var(--dur-fast,120ms) var(--ease-out,ease);}" +
@@ -93,7 +93,7 @@
       ".ckr-macros{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;}" +
       ".ckr-chip{flex:1 1 25%;min-width:64px;text-align:center;background:var(--surface-2);border:1px solid var(--line);border-radius:var(--r-sm,8px);padding:9px 4px;}" +
       ".ckr-chip-v{font-size:16px;font-weight:900;color:var(--ink);}" +
-      ".ckr-chip-l{font-size:10px;font-weight:700;color:var(--ink-dim);margin-top:2px;}" +
+      ".ckr-chip-l{font-size:13px;font-weight:700;color:var(--ink-dim);margin-top:2px;}" +
       ".ckr-qty{display:flex;align-items:center;justify-content:space-between;padding:10px 0 16px;}" +
       ".ckr-qty-lbl{font-size:14px;font-weight:800;color:var(--ink);}" +
       ".ckr-qty-ctl{display:flex;align-items:center;gap:14px;}" +

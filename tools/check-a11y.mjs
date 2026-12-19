@@ -62,26 +62,14 @@ const GAP = 8;
 const TEXT_FLOOR = 13;
 
 /* Pairs closer than 8px that are known-good, each with a reason. */
-const SPACING_EXEMPT = [];
+const SPACING_EXEMPT = [
+  { match: /^(tab|subtab|serving-opt|scale-mode-tab)( active)?$/, why: 'segments of one bar (the tab bar, the recipe sub-tabs, a segmented toggle): each is a full 48px target and they abut by design, like a native segmented control' }
+];
 
 /* Known-good exemptions, each with a reason and a numeric check — not just
    a class-name match, so an exemption can't accidentally hide a REAL
    regression that happens to share a class with an intentional one. */
 const TARGET_EXEMPT = [
-  {
-    // The card heart/add-to-plan pair (cookbook.css's Phase 3 + wave-6
-    // comment above the shared floor rule): stacked 40px apart center to
-    // center, so each is deliberately capped to 40px tall (not the full
-    // 44) to avoid a floor overlap that would steal the other's edge
-    // taps. Excludes the recipe-page header pills (.r-fav/.r-plan), which
-    // aren't part of that pair and have no such cap — a genuine miss on
-    // those, or a plan-toggle that regresses back to having NO floor at
-    // all (its pre-wave-6 shape, real 34x34 with nothing to catch it),
-    // still fails: only the exact intentional 40x44 shape passes.
-    match: /\b(fav|plan)-toggle\b/,
-    ok: (t) => !/\br-(fav|plan)\b/.test(t.cls) && t.h >= 40 && t.w >= 44,
-    why: 'card heart/add-to-plan pair capped to 40px tall by design — a full 44 floor on each would overlap its stacked sibling'
-  },
   {
     // The Quick Tour's 12-step pager dots (end-to-end audit, anomaly A-05).
     // Twelve 44px-wide targets need 528px; this gate measures at 390px, so
@@ -93,7 +81,7 @@ const TARGET_EXEMPT = [
     // entirely (back to a real 8x8) or whose row gap shrinks below the floor
     // width still fails, because only >=44 tall AND >=28 wide passes.
     match: /\bqt-dot\b/,
-    ok: (t) => t.h >= 44 && t.w >= 28,
+    ok: (t) => t.h >= 48 && t.w >= 28,
     why: 'a 12-step pager cannot give every dot a 44px width at 390px; height is full and the 28px floors tile the row with no dead space'
   }
 ];
@@ -411,7 +399,12 @@ if (jsErrors.length) {
    the tracker's search bar and icons, and the segmented toggles and chips. */
 /* Re-seeded 8 -> 95 by CK1 (docs/design-roadmap.md) when the floor rose from
    44px to the owner's 48px: the same tree measured 8 at 44. */
-const KNOWN_FAILURES = 95;
+/* Re-seeded 8 -> 95 by CK1 (docs/design-roadmap.md) when the floor rose from
+   44px to the owner's 48px: the same tree measured 8 at 44. Lowered 95 -> 4
+   by CK2: one --tap token in cookbook.css, the tracker's icons, the card
+   heart and plan pair. The four left are the recipe header's Save and
+   + Week pills, which CK5 replaces. */
+const KNOWN_FAILURES = 4;
 
 const unique = [...new Set(failures)];
 console.log(`check-a11y: ${unique.length} touch-target problem(s) across ${routes.length} routes ` +
@@ -435,7 +428,9 @@ if (unique.length > KNOWN_FAILURES) {
    cleared every Plan my week control; what's left is Add Recipe's accent
    swatches and its "+ Add ingredient" button. */
 /* Re-seeded 6 -> 65 by CK1 when the floor rose from 44px to 48px. */
-const OVERLAY_KNOWN = 65;
+/* Re-seeded 6 -> 65 by CK1 when the floor rose from 44px to 48px; lowered
+   65 -> 0 by CK2. */
+const OVERLAY_KNOWN = 0;
 const overlayUnique = [...new Set(overlayFailures)];
 console.log(`\ncheck-a11y: ${overlayUnique.length} overlay problem(s) across ${overlays.length} overlays x 2 widths ` +
   `(ratchet ceiling: ${OVERLAY_KNOWN})`);
@@ -447,8 +442,8 @@ if (overlayUnique.length > OVERLAY_KNOWN) {
 }
 /* CK1 (docs/design-roadmap.md): 8px spacing and the 13px text floor, each
    its own ratchet, counted per route and control class. */
-const SPACING_KNOWN = 19;
-const TEXT_KNOWN = 94;
+const SPACING_KNOWN = 0;   // CK1 measured 19; CK2 cleared them
+const TEXT_KNOWN = 0;      // CK1 measured 94; CK2 raised every size under 13px
 let extraFail = false;
 for (const [label, list, ceiling] of [['spacing', spacingFailures, SPACING_KNOWN], ['text', textFailures, TEXT_KNOWN]]) {
   const u = [...new Set(list)];
