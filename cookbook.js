@@ -569,7 +569,7 @@
   // place once photos warm, same narrow-scope reasoning as renderHero()
   // itself: no full header rebuild, nothing else in the eyebrow touched.
   function refreshPhotoWidget(r) {
-    var eyebrow = $(".r-eyebrow");
+    var eyebrow = $(".r-quiet");
     if (!eyebrow) return;
     var existing = eyebrow.querySelector(".r-photo");
     var widget = renderPhotoWidget(r);
@@ -599,22 +599,42 @@
     if (!host) return;
     host.innerHTML = "";
     var photo = MCCards.photoFor(r);
-    if (!photo) { host.className = "r-hero empty"; return; }
-    host.className = "r-hero";
+    // CK5: the hero always renders. No photo means the dish category's art,
+    // so the page opens on food either way.
+    host.className = "r-hero" + (photo ? " has-photo" : " has-art");
 
-    var img = el("img", "r-hero-img");
-    img.src = photo.url;
-    img.alt = "Photo of " + r.title;
-    img.addEventListener("click", function () { openPhotoView(photo.url); });
-    host.appendChild(img);
-
-    if (photo.source === "cooklog") {
-      var chip = el("span", "r-hero-chip",
-        "📸 Your cook" + (photo.at ? " · " + esc(fmtDate(photo.at)) : ""));
-      host.appendChild(chip);
+    if (photo) {
+      var img = el("img", "r-hero-img");
+      img.src = photo.url;
+      img.alt = "Photo of " + r.title;
+      img.addEventListener("click", function () { openPhotoView(photo.url); });
+      host.appendChild(img);
+    } else {
+      host.insertAdjacentHTML("beforeend", MCCards.artBlockHtml(r, "r-hero-art"));
     }
 
-    if (photo.source !== "authored") {
+    // Back and the heart ride on the hero; everything else sits below it.
+    var top = el("div", "r-hero-top");
+    var back = el("a", "r-back", "‹ Back");
+    back.href = document.referrer && /collection\.html|index\.html/.test(document.referrer)
+      ? "javascript:history.back()" : "index.html#recipes";
+    top.appendChild(back);
+    var heart = el("button", "fav-toggle r-fav" + (isFav(r.recipe_id) ? " on" : ""),
+      isFav(r.recipe_id) ? "❤" : "♡");
+    heart.type = "button";
+    heart.setAttribute("aria-label", "Save to favorites");
+    heart.setAttribute("aria-pressed", isFav(r.recipe_id) ? "true" : "false");
+    heart.addEventListener("click", function () {
+      var on = toggleFav(r.recipe_id);
+      heart.classList.toggle("on", on);
+      heart.textContent = on ? "❤" : "♡";
+      heart.setAttribute("aria-pressed", on ? "true" : "false");
+      pop(heart);
+    });
+    top.appendChild(heart);
+    host.appendChild(top);
+
+    if (photo && photo.source !== "authored") {
       var edit = el("button", "r-photo-btn r-hero-edit",
         photo.source === "cooklog" ? "☆ Set as cover" : "✎ Replace");
       edit.type = "button";
@@ -622,7 +642,7 @@
       edit.addEventListener("click", function (e) { e.stopPropagation(); pickRecipePhoto(r); });
       host.appendChild(edit);
     }
-    if (photo.source === "cover") {
+    if (photo && photo.source === "cover") {
       var rm = el("button", "r-photo-btn r-hero-remove", "✕");
       rm.type = "button";
       rm.setAttribute("aria-label", "Remove cover photo");
@@ -632,6 +652,16 @@
       });
       host.appendChild(rm);
     }
+
+    var cap = el("div", "r-hero-caption");
+    var line = [r.dish_category, r.category].filter(Boolean).map(esc).join(" · ");
+    if (line) cap.appendChild(el("p", "r-hero-cat", line));
+    cap.appendChild(el("h1", "r-title", esc(r.title)));
+    if (photo && photo.source === "cooklog") {
+      cap.appendChild(el("span", "r-hero-chip",
+        "📸 Your cook" + (photo.at ? " · " + esc(fmtDate(photo.at)) : "")));
+    }
+    host.appendChild(cap);
   }
 
   /* ── App state ────────────────────────────────────────────────────── */
@@ -777,58 +807,36 @@
     var h = $("#header");
     h.innerHTML = "";
 
-    // Back link + favorite toggle row.
-    var nav = el("div", "r-nav");
-    var back = el("a", "r-back", "‹ Back");
-    back.href = document.referrer && /collection\.html|index\.html/.test(document.referrer)
-      ? "javascript:history.back()" : "index.html#recipes";
-    nav.appendChild(back);
-    // Labeled pill so the save control is obvious (not just a bare icon).
-    function favLabel(on) {
-      return (on ? "❤" : "♡") +
-        ' <span class="r-fav-text">' + (on ? "Saved" : "Save") + "</span>";
+    // CK5: Back, the heart, the category and the title are on the hero. Here:
+    // a stats row, one primary action, and quiet icon buttons.
+    var m = macrosFor(r, nativeServing(r));
+    var stats = el("div", "r-stats");
+    function stat(v, label) {
+      return '<div class="r-stat"><b>' + v + '</b><span>' + label + "</span></div>";
     }
-    var heart = el("button", "fav-toggle r-fav" + (isFav(r.recipe_id) ? " on" : ""),
-      favLabel(isFav(r.recipe_id)));
-    heart.type = "button";
-    heart.setAttribute("aria-label", "Toggle favorite");
-    heart.addEventListener("click", function () {
-      var on = toggleFav(r.recipe_id);
-      heart.classList.toggle("on", on);
-      heart.innerHTML = favLabel(on);
-      pop(heart);
-    });
+    function fmtTotal(min) {
+      if (min < 60) return min + " min";
+      var hh = Math.floor(min / 60), mm = min % 60;
+      return hh + " h" + (mm ? " " + mm : "");
+    }
+    var hasM = m.calories != null || m.protein_g != null;
+    stats.innerHTML =
+      stat(fmtTotal(r.prep_time_mins + r.cook_time_mins), "total time") +
+      (m.calories != null ? stat(Math.round(m.calories), "kcal") : "") +
+      (m.protein_g != null ? stat(Math.round(m.protein_g) + " g", "protein") : "");
+    h.appendChild(stats);
+    h.appendChild(el("p", "r-stats-note",
+      "Prep " + r.prep_time_mins + " + cook " + r.cook_time_mins + " min" +
+      (hasM ? " · macros per serving" : "")));
 
-    // One-tap plan-add, right beside the heart — previously the only way onto
-    // This Week's plan was leaving the recipe, going Home, and re-searching
-    // for it by name in the planner's picker.
-    var planBtn = el("button", "plan-toggle r-plan", "+ Week");
-    planBtn.type = "button";
-    planBtn.setAttribute("aria-label", "Add to This Week");
-    var planBtnTimer = null;
-    planBtn.addEventListener("click", function () {
-      if (!addToPlan(r, state.serving)) return;   // warnStorageFull() already told the cook why
-      planBtn.classList.add("added");
-      planBtn.textContent = "Added";
-      pop(planBtn);
-      toast("Added to This Week — open the Planner to schedule it");
-      clearTimeout(planBtnTimer);
-      planBtnTimer = setTimeout(function () {
-        planBtn.classList.remove("added");
-        planBtn.textContent = "+ Week";
-      }, 1800);
-    });
-
-    // Cooking Mode from the header (issue #172). Its only other entry is the
-    // Method card's button on the third sub-tab, below the whole ingredient
-    // list: 2 taps plus 1–3 screens of scrolling on every recipe opened
-    // outside the Today card. The header paints from the index before the
-    // detail shard carrying the steps has loaded, so the button shows unless
-    // the steps are known to be absent, and waits for them if it has to.
-    var cookBtn = null;
+    // Cooking Mode from the header (issue #172). The header paints from the
+    // index before the detail shard carrying the steps has loaded, so the
+    // button shows unless the steps are known to be absent, and waits for
+    // them if it has to.
+    var actions = el("div", "r-actions");
     var detailKnown = !window.MCData || MCData.hasDetail(r.recipe_id);
     if (!detailKnown || (r.instructions && r.instructions.length)) {
-      cookBtn = el("button", "r-cook", "▸ Cook");
+      var cookBtn = el("button", "r-cook", "Start cooking");
       cookBtn.type = "button";
       cookBtn.setAttribute("aria-label", "Start Cooking Mode");
       cookBtn.addEventListener("click", function () {
@@ -839,32 +847,31 @@
           else toast("Couldn’t load this recipe’s steps — check your connection");
         });
       });
+      actions.appendChild(cookBtn);
     }
 
-    var actions = el("div", "r-nav-actions");
-    if (cookBtn) actions.appendChild(cookBtn);
-    actions.appendChild(heart);
-    actions.appendChild(planBtn);
-    nav.appendChild(actions);
-    h.appendChild(nav);
-
-    var eyebrow = el("div", "r-eyebrow");
-    var tags = el("div", "r-eyebrow-tags");
-    if (r.dish_category) tags.appendChild(el("span", "r-tag", esc(r.dish_category)));
-    if (r.category) tags.appendChild(el("span", "r-tag sage", esc(r.category)));
-    eyebrow.appendChild(tags);
+    var quiet = el("div", "r-quiet");
+    var planBtn = el("button", "plan-toggle r-plan", "📅");
+    planBtn.type = "button";
+    planBtn.setAttribute("aria-label", "Add to This Week");
+    var planBtnTimer = null;
+    planBtn.addEventListener("click", function () {
+      if (!addToPlan(r, state.serving)) return;   // warnStorageFull() already told the cook why
+      planBtn.classList.add("added");
+      planBtn.textContent = "✓";
+      pop(planBtn);
+      toast("Added to This Week — open the Planner to schedule it");
+      clearTimeout(planBtnTimer);
+      planBtnTimer = setTimeout(function () {
+        planBtn.classList.remove("added");
+        planBtn.textContent = "📅";
+      }, 1800);
+    });
+    quiet.appendChild(planBtn);
     var photoWidget = renderPhotoWidget(r);
-    if (photoWidget) eyebrow.appendChild(photoWidget);
-    h.appendChild(eyebrow);
-
-    h.appendChild(el("h1", "r-title", esc(r.title)));
-
-    var meta = el("div", "r-meta");
-    meta.innerHTML =
-      "<span>Prep <b>" + r.prep_time_mins + " min</b></span>" +
-      "<span>Cook <b>" + r.cook_time_mins + " min</b></span>" +
-      "<span>Total <b>" + (r.prep_time_mins + r.cook_time_mins) + " min</b></span>";
-    h.appendChild(meta);
+    if (photoWidget) quiet.appendChild(photoWidget);
+    actions.appendChild(quiet);
+    h.appendChild(actions);
 
     // Serving-size stepper — any count from SERVING_MIN..SERVING_MAX. Authored
     // tiers are exact; in-between counts are scaled live from the native tier.

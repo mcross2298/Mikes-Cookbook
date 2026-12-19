@@ -403,8 +403,9 @@ if (jsErrors.length) {
    44px to the owner's 48px: the same tree measured 8 at 44. Lowered 95 -> 4
    by CK2: one --tap token in cookbook.css, the tracker's icons, the card
    heart and plan pair. The four left are the recipe header's Save and
-   + Week pills, which CK5 replaces. */
-const KNOWN_FAILURES = 4;
+   + Week pills, which CK5 replaces. Lowered 4 -> 0 by CK5: the heart is
+   a 48px circle on the hero, + Week a 48px icon beside Start cooking. */
+const KNOWN_FAILURES = 0;
 
 const unique = [...new Set(failures)];
 console.log(`check-a11y: ${unique.length} touch-target problem(s) across ${routes.length} routes ` +

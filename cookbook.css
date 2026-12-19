@@ -140,56 +140,96 @@ body {
   position: relative;
 }
 
-/* ── HERO PHOTO (CI initiative 3) ─────────────────────────────────────
-   Deliberately NOT part of the sticky #header below — a hero belongs to the
-   top of the page, scrolling away like the rest of the content, with the
-   existing sticky title/tags bar taking over once it's past. Renders
-   nothing (`.empty`, zero height) for the 318 recipes with no photo; this
-   whole block is additive, not a redesign of the page for recipes that
-   have nothing to show. */
-.r-hero.empty { display: none; }
+/* ── HERO (CK5) ───────────────────────────────────────────────────────
+   Always renders: the photo when there is one (photoFor()), the dish
+   category's art otherwise. Back and the heart sit on its top edge; the
+   category line and the title on its bottom, over a scrim. It scrolls away
+   with the page; only the sub-tab bar sticks. */
 .r-hero {
   position: relative;
   width: 100%;
-  aspect-ratio: 16 / 9;
+  height: min(clamp(220px, 62vw, 290px), 37vh);
+  min-height: 180px;
   overflow: hidden;
   background: var(--bg-elev);
 }
 .r-hero-img {
   display: block; width: 100%; height: 100%; object-fit: cover; cursor: zoom-in;
 }
+.r-hero-art { position: absolute; inset: 0; padding: 44px 24px 92px; }
+.r-hero-art .food-art { max-width: 300px; margin: 0 auto; }
 .r-hero::after {
-  content: ""; position: absolute; inset: auto 0 0 0; height: 55%;
-  background: linear-gradient(to top, rgba(0,0,0,0.60), transparent);
+  content: ""; position: absolute; inset: auto 0 0 0; height: 60%;
+  background: linear-gradient(to top, rgba(0,0,0,0.66), transparent);
   pointer-events: none;
 }
+.r-hero-top {
+  position: absolute; z-index: 2; left: 0; right: 0;
+  top: env(safe-area-inset-top, 0px);
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 12px 16px;
+}
+.r-hero-top .r-back {
+  display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 16px;
+  border-radius: 999px; color: #fff; font-size: 14px; font-weight: 800; text-decoration: none;
+  background: rgba(20,20,20,0.50); border: 1px solid rgba(255,255,255,0.24);
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+}
+.r-hero-caption {
+  position: absolute; z-index: 2; left: 20px; right: 20px; bottom: 14px;
+}
+.r-hero-cat {
+  margin: 0 0 4px; font-size: 13px; font-weight: 800; letter-spacing: 0.10em;
+  text-transform: uppercase; color: rgba(255,255,255,0.86);
+  text-shadow: 0 1px 3px rgba(0,0,0,0.5);
+}
+.r-hero .r-title {
+  margin: 0; color: #fff; text-shadow: 0 2px 10px rgba(0,0,0,0.45);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+@media (max-width: 359px) { .r-hero .r-title { font-size: 24px; } }
 .r-hero-chip {
-  position: absolute; left: 16px; bottom: calc(14px + env(safe-area-inset-bottom, 0px));
-  z-index: 1; font-size: 13px; font-weight: 700; letter-spacing: 0.02em;
+  display: inline-block; margin-top: 6px;
+  font-size: 13px; font-weight: 700; letter-spacing: 0.02em;
   color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,0.55);
 }
 .r-hero .r-hero-edit,
 .r-hero .r-hero-remove {
-  position: absolute; z-index: 1;
-  top: calc(14px + env(safe-area-inset-top, 0px));
-  width: auto; height: 32px; padding: 0 12px;
+  position: absolute; z-index: 2;
+  top: calc(12px + var(--tap) + 8px + env(safe-area-inset-top, 0px));
+  width: auto; height: var(--tap); padding: 0 14px;
   border-radius: 999px; font-size: 13px; font-weight: 700;
   background: rgba(20,20,20,0.55); border: 1px solid rgba(255,255,255,0.28); color: #fff;
   -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
 }
-.r-hero .r-hero-edit { right: 54px; }
-.r-hero .r-hero-remove { right: 14px; width: 32px; padding: 0; }
+.r-hero .r-hero-edit { right: 72px; }
+.r-hero .r-hero-remove { right: 16px; width: var(--tap); padding: 0; }
 
 /* ── FIXED HEADER SUMMARY ─────────────────────────────────────────── */
 .r-header {
-  position: sticky;
-  top: 0;
-  z-index: 30;
-  background:
-    linear-gradient(180deg, var(--bg) 0%, var(--bg) 70%, rgba(var(--chrome-rgb),0.96) 100%);
+  position: relative;
+  background: var(--bg);
   border-bottom: 1px solid var(--line-dark);
-  padding: calc(18px + env(safe-area-inset-top)) 20px 14px;
+  padding: 16px 20px 22px;
 }
+/* The not-found page has no hero, so its header clears the notch itself. */
+.r-hero.empty { display: none; }
+.r-hero.empty + .r-header { padding-top: calc(18px + env(safe-area-inset-top)); }
+
+/* CK5: time, calories and protein a serving, in one row under the hero. */
+.r-stats { display: flex; gap: 8px; margin-bottom: 6px; }
+.r-stats-note {
+  margin: 0 0 14px; font-size: 13px; color: var(--on-dark-dim);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.r-stat {
+  flex: 1 1 0; min-width: 0; padding: 8px 10px; border-radius: var(--r-sm);
+  background: var(--bg-elev); border: 1px solid var(--line-dark);
+}
+.r-stat b { display: block; font-size: 17px; font-weight: 800; color: var(--on-dark); }
+.r-stat span { display: block; font-size: 13px; color: var(--on-dark-dim); line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.r-actions { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.r-quiet { display: flex; gap: 8px; margin-left: auto; }
 
 .r-eyebrow {
   display: flex;
@@ -1696,25 +1736,19 @@ button.col-back { appearance: none; -webkit-appearance: none;
   letter-spacing: normal; font-size: 13px; margin-top: 18px;
 }
 
-/* ── Recipe detail: back + favorite/plan row ──────────────────────── */
-.r-nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
-.r-nav-actions { display: flex; align-items: center; gap: 8px; }
-.r-back { text-decoration: none; color: var(--on-dark-dim); font-size: 14px; font-weight: 700; }
-.r-back:active { color: var(--on-dark); }
+/* ── Recipe detail: the heart on the hero, Start cooking, quiet icons (CK5) */
 .r-fav {
-  position: static; width: auto; height: 38px; padding: 0 14px; gap: 7px;
-  border-radius: 999px; font-size: 17px;
-  background: var(--bg-elev); border: 1px solid var(--line-dark);
+  position: static; width: var(--tap); height: var(--tap); padding: 0;
+  display: grid; place-items: center; border-radius: 999px; font-size: 20px; color: #fff;
+  background: rgba(20,20,20,0.50); border: 1px solid rgba(255,255,255,0.24);
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
 }
-.r-fav-text { font-size: 13px; font-weight: 800; letter-spacing: 0.03em; }
-.r-fav.on { color: #ff5a6e; border-color: rgba(255,90,110,0.5); background: rgba(255,90,110,0.10); }
+.r-fav.on { color: #ff5a6e; border-color: rgba(255,90,110,0.6); }
 
-/* One-tap "add to This Week" — same pill shape as .r-fav, themed by the
-   page's own --accent (recipe.html sets one global accent per page load)
-   instead of the heart's fixed red, so it reads as a distinct action. */
+/* Add to This Week: a quiet icon beside Start cooking, not a third pill. */
 .r-plan {
-  position: static; width: auto; height: 38px; padding: 0 14px;
-  border-radius: 999px; font-size: 13px; font-weight: 800; letter-spacing: 0.03em;
+  position: static; width: var(--tap); height: var(--tap); padding: 0;
+  display: grid; place-items: center; border-radius: 999px; font-size: 18px;
   background: var(--bg-elev); border: 1px solid var(--line-dark); color: var(--on-dark);
   transition: transform var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out),
     color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
@@ -1725,36 +1759,23 @@ button.col-back { appearance: none; -webkit-appearance: none;
 }
 .r-plan.pop { animation: heartPop var(--dur) var(--ease-out); }
 
-/* "▸ Cook" — Cooking Mode from the header (issue #172), first in the row
-   because it is the action a cook at the counter reaches for. Same pill as
-   its neighbours, filled with the accent like .cook-start. Its ::before
-   grows the hit area to 44px tall only, never wider, so it can't steal the
-   Save pill's taps 8px away. */
+/* Start cooking: the page's one primary action (issue #172 put Cooking Mode
+   in the header; CK5 made it the only filled button there). */
 .r-cook {
-  appearance: none; cursor: pointer; position: relative;
-  height: 38px; padding: 0 14px; border: 0; border-radius: 999px;
+  appearance: none; cursor: pointer; flex: 1 1 auto;
+  min-height: var(--tap); padding: 0 18px; border: 0; border-radius: var(--r-sm);
   background: var(--accent); color: #1a1208;
-  font-family: var(--sans); font-size: 13px; font-weight: 800; letter-spacing: 0.03em;
+  font-family: var(--sans); font-size: 15px; font-weight: 800; letter-spacing: 0.02em;
   transition: transform var(--dur-fast) var(--ease-out), filter var(--dur-fast) var(--ease-out);
 }
-.r-cook::before {
-  content: ""; position: absolute; left: 0; right: 0; top: 50%;
-  transform: translateY(-50%); height: var(--tap);
-}
-.r-cook:active { transform: scale(0.94); }
-/* Three pills plus Back don't fit a 320px screen with every label: the heart
-   keeps its icon and aria-label and drops the word. */
-@media (max-width: 359px) {
-  .r-fav-text { display: none; }
-  .r-nav-actions { gap: 6px; }
-}
+.r-cook:active { transform: scale(0.97); }
 
 /* ── Recipe detail: header cover photo (in the eyebrow tag row) ───── */
 .r-photo { position: relative; flex: 0 0 auto; }
 .r-photo-add {
   width: var(--tap); height: var(--tap); cursor: pointer;
   display: grid; place-items: center; font-size: 18px;
-  background: var(--bg-elev); border: 1px dashed rgba(var(--accent-rgb),0.5);
+  background: var(--bg-elev); border: 1px solid var(--line-dark);
   border-radius: 999px; color: var(--on-dark-dim);
 }
 .r-photo-btn {

@@ -315,7 +315,7 @@ const ok = (n, c) => { console.log((c ? 'PASS ' : 'FAIL ') + n); if (!c) fails++
     await page.goto(B + '/recipe.html?id=' + id, { waitUntil: 'networkidle' });
     await page.waitForTimeout(300);
     const cookBox = await page.locator('#header .r-cook').boundingBox().catch(() => null);
-    ok('header cook (' + vp.width + '): ▸ Cook is above the fold on the default tab',
+    ok('header cook (' + vp.width + '): Start cooking is above the fold on the default tab',
       !!cookBox && cookBox.y >= 0 && cookBox.y + cookBox.height <= vp.height && cookBox.x + cookBox.width <= vp.width);
     await page.locator('#header .r-cook').click();
     await page.waitForTimeout(300);
@@ -1073,13 +1073,23 @@ const ok = (n, c) => { console.log((c ? 'PASS ' : 'FAIL ') + n); if (!c) fails++
   await photoPage.waitForTimeout(300);
   ok('hero: no JS errors', errs2.length === 0 || (console.log(errs2), false));
   ok('hero: renders the cover photo', await photoPage.locator('#hero .r-hero-img').count() === 1);
-  ok('hero: eyebrow "add photo" hidden once the hero owns display',
-    await photoPage.locator('.r-eyebrow .r-photo').count() === 0);
+  ok('hero: the header\'s "add photo" icon is hidden once the hero owns display',
+    await photoPage.locator('.r-quiet .r-photo').count() === 0);
 
   await photoPage.goto(B + '/recipe.html?id=' + noPhotoId, { waitUntil: 'networkidle' });
   await photoPage.waitForTimeout(300);
-  ok('hero: renders nothing for a recipe with no photo',
-    await photoPage.evaluate(() => document.getElementById('hero').offsetHeight) === 0);
+  ok('hero: a recipe with no photo opens on its dish category\'s art (CK5)',
+    await photoPage.evaluate(() => {
+      var h = document.getElementById('hero');
+      return h.offsetHeight >= 200 && !!h.querySelector('.r-hero-art svg.food-art') && !h.querySelector('.r-hero-img');
+    }));
+  ok('hero: Back, the heart and the title sit on the hero',
+    await photoPage.locator('#hero .r-back').count() === 1 &&
+    await photoPage.locator('#hero .r-fav').count() === 1 &&
+    await photoPage.locator('#hero h1.r-title').count() === 1);
+  ok('hero: the header no longer sticks; only the sub-tabs do',
+    await photoPage.evaluate(() => getComputedStyle(document.getElementById('header')).position !== 'sticky' &&
+      getComputedStyle(document.querySelector('.subtabs')).position === 'sticky'));
 
   // A NEW cover write (as opposed to the migrated one above) goes straight
   // to IndexedDB and never touches mc-cookbook:photos at all — and a
