@@ -97,6 +97,7 @@
   function isDeviceOnly(k) {
     return k === 'mc-cookbook:authCodePending' ||   // sign-in code on its way (mc-account.js)
            k === 'mc-cookbook:owner' ||             // owner mode unlocked on this device
+           k === 'mc-cookbook:timerpush' ||         // this phone's timer alerts (mc-timer-push.js)
            k === 'mc-cookbook:__diag' ||            // Device Check's storage probe
            k === 'mc-cookbook:tour-done';           // retired; read by nothing (C-TOUR-001)
   }

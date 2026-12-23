@@ -377,6 +377,7 @@ node tools/check-docs.js
 node tools/check-tour-coverage.js --check
 node tools/test-mc-bridge.js && node tools/test-mc-sync-merge.js
 node tools/test-mc-setlog.js
+node tools/test-kitchen-timer-push.js
 node tools/test-mc-timers.js && node tools/test-mc-data.js
 node tools/test-mc-units.js
 node tools/test-mc-search.js

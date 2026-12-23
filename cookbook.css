@@ -1947,6 +1947,18 @@ body.cooking .home-fab { display: none; } /* hide the Home anchor while cooking 
   background: #CC3347; color: #fff; border-color: #CC3347;   /* white 5.1:1; #ff5a6e was 3.03:1 (C-PLAT-004) */
   animation: timerRing 0.8s ease-in-out infinite;
 }
+.timer-alert { font-size: 15px; line-height: 1.45; margin-top: 12px; }
+.timer-alert:empty { display: none; }
+.timer-alert:has(button) { border: 1px solid rgba(var(--accent-rgb), 0.5); border-radius: var(--r-md); padding: 16px; }
+.timer-alert b { font-size: 17px; }
+.timer-alert p { margin: 6px 0 14px; }
+.timer-alert-row { display: flex; gap: 8px; }
+.timer-alert button {
+  appearance: none; cursor: pointer; font: 700 15px var(--sans); color: inherit;
+  min-height: var(--tap); padding: 0 16px; border-radius: var(--r-md);
+  background: transparent; border: 1px solid currentColor;
+}
+.timer-alert button.on { flex: 1; background: var(--accent); border-color: var(--accent); color: #1a1208; }
 @keyframes timerRing { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
 
 /* ── THE TIMER RAIL (mc-timers.js) ─────────────────────────────────────

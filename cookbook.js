@@ -140,7 +140,8 @@
       if (t) { MCTimers.cancel(t.id); }                // tap a live chip to cancel/clear
       else if (!MCTimers.start({
           seconds: seconds, label: label,
-          recipeId: r.recipe_id, recipeTitle: r.title, stepNumber: stepNumber
+          recipeId: r.recipe_id, recipeTitle: r.title, stepNumber: stepNumber,
+          stepTitle: ((r.instructions || []).filter(function (s) { return s.step_number === stepNumber; })[0] || {}).title
         }) && MCTimers.lastRefusal === "full") {
         toast(MCTimers.MAX_TIMERS + " timers are already running — clear one to start another");
       }
@@ -164,6 +165,43 @@
     var wrap = el("div", "timer-wrap");
     times.forEach(function (t) { wrap.appendChild(timerChip(t.seconds, t.label, r, stepNumber)); });
     parent.appendChild(wrap);
+    if (window.MCTimerPush) parent.appendChild(alertNote(r, stepNumber));
+  }
+
+  // Under a step's running timer: whether this phone will alert once it locks,
+  // or the question that turns that on (docs/timer-alerts-roadmap.md).
+  var ALERT_NOTES = {
+    pending: "🔔 Setting your phone alert…",
+    armed: "🔔 Your phone will alert you, even locked.",
+    failed: "Couldn't set the phone alert, so this timer only rings while the app is open. Still trying.",
+    blocked: "Notifications are off for this app, so timers only ring while it is open. You can turn them on in your phone's settings.",
+    "signed-out": "Sign in again from Home to get timer alerts on a locked phone."
+  };
+  function alertNote(r, stepNumber) {
+    var box = el("div", "timer-alert"), shown = null;
+    box.setAttribute("aria-live", "polite");
+    box.addEventListener("click", function (e) { e.stopPropagation(); });   // never toggle the step itself
+    function paint() {
+      var t = MCTimers.list().filter(function (x) {
+        return x.recipeId === r.recipe_id && x.stepNumber === stepNumber && !x.paused && !x.ringing;
+      })[0];
+      var now = (t && MCTimerPush.statusFor(t)) || "";
+      if (now === shown) return;
+      shown = now;
+      box.innerHTML = now !== "ask" ? esc(ALERT_NOTES[now] || "") :
+        "<b>Alert me if my phone locks?</b><p>Right now this timer can only ring while the app is open.</p>" +
+        '<div class="timer-alert-row"><button type="button" class="on">Turn on alerts</button><button type="button">Not now</button></div>';
+      if (now !== "ask") return;
+      var btns = box.querySelectorAll("button");
+      btns[0].addEventListener("click", function () { MCTimerPush.enable().then(paint); });
+      btns[1].addEventListener("click", function () { MCTimerPush.disable(); paint(); });
+    }
+    var off = MCTimers.onChange(function () {
+      if (!box.isConnected) { off(); return; }
+      paint();
+    });
+    paint();
+    return box;
   }
 
   /* ── Quantity scaling (future single-tier recipes) ────────────────── */

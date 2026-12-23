@@ -9,3 +9,8 @@ project_id = "mikes-cookbook"
 # live value: true.
 [functions.fetch-recipe-source]
 verify_jwt = true
+
+# Schedule/cancel check the user's session in code (auth.getUser); a "fire"
+# from pg_cron is authorised by a row's unguessable token.
+[functions.kitchen-timer-push]
+verify_jwt = false
