@@ -71,6 +71,8 @@ jobs:
         run: node tools/test-mc-setlog.js
       - name: Kitchen timer store test (mc-timers.js — CI initiative 1)
         run: node tools/test-mc-timers.js
+      - name: Kitchen timer alerts (mc-timer-push.js, its Edge Function, sw.js push)
+        run: node tools/test-kitchen-timer-push.js
       - name: Split data layer test (build-data.js output + mc-data.js hydration — CI initiative 5)
         run: node tools/test-mc-data.js
       - name: Generated recipe index + shards are current (build-data.js --check)

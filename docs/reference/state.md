@@ -130,6 +130,10 @@ starts from a true list:
   from pinging on every tick. Capped at `MAX_TIMERS` (8), evicting a finished
   timer before a running one so a cook mid-recipe never loses a live countdown.
   **Not synced** — see the `mc-sync.js` row above.
+- `mc-cookbook:timerpush` — `{ on, key, armed: { timerId: endsAt } }`, this
+  phone's timer alerts (`mc-timer-push.js`): the cook's answer, the push key the
+  subscription was made with, and which timers the server holds. Device-local
+  and never in a backup: a push address belongs to one phone.
 - `mc-cookbook:timecheck` — `{ scopeKey, days, ts }`, the Time Check quiz's
   per-day time buckets. Synced via `mc-sync.js` (`replaceByTs` — whole-object
   last-write-wins, since the per-day buckets aren't a list to union) as of

@@ -97,8 +97,10 @@
       recipeId: t.recipeId,
       recipeTitle: t.recipeTitle,
       stepNumber: t.stepNumber,
+      stepTitle: t.stepTitle || null,
       label: t.label,
       seconds: t.seconds,
+      endsAt: t.endsAt,
       remainingMs: remainingMs(t),
       paused: isPaused(t),
       ringing: isRinging(t)
@@ -183,6 +185,7 @@
       recipeId: opts.recipeId || null,
       recipeTitle: opts.recipeTitle || null,
       stepNumber: opts.stepNumber == null ? null : opts.stepNumber,
+      stepTitle: opts.stepTitle || null,
       label: opts.label || fmtClock(secs * 1000),
       seconds: secs,
       endsAt: Date.now() + secs * 1000,
@@ -194,7 +197,9 @@
     // reported as running (C-ENG-007); onWriteFail has already told the host.
     if (!save(timers)) { window.MCTimers.lastRefusal = "storage"; return null; }
     ensureTicking();
-    requestNotifyPermission();   // lazy, on a real gesture — never at page load
+    // Lazy, on a real gesture — never at page load. When mc-timer-push.js is
+    // about to ask on screen first, the system prompt waits for that answer.
+    if (!window.MCTimerPush || MCTimerPush.state() !== "ask") requestNotifyPermission();
     primeAudio();                // same: an AudioContext needs a gesture to start
     emit();
     return decorate(t);
@@ -290,17 +295,16 @@
   function alertExpired(fired) {
     ping(); buzz();
     // A notification is only useful when the cook isn't looking at the page.
-    // NOTE: with no Push service and no backend, this can only fire while the
-    // document is still alive (backgrounded tab). If the OS has suspended the
-    // page — iOS with the screen locked, most commonly — nothing fires until
-    // the app is reopened, and then the wall-clock anchor above makes the timer
-    // correctly report itself as already done. That degradation is the honest
-    // limit of a no-backend PWA, not a bug to chase.
+    // NOTE: this can only fire while the document is still alive (backgrounded
+    // tab). When the OS has suspended the page (iOS with the screen locked),
+    // mc-timer-push.js's alert is what arrives, for a cook who turned it on;
+    // without it the timer reports itself as already done on reopening.
     if (typeof document !== "undefined" && document.hidden) {
       fired.forEach(function (t) {
         notify(
           "⏰ " + (t.label || "Timer") + " — time!",
-          t.recipeTitle ? t.recipeTitle + (t.stepNumber ? " · step " + t.stepNumber : "") : "Mike's Cookbook"
+          t.recipeTitle ? t.recipeTitle + (t.stepNumber ? " · step " + t.stepNumber : "") : "Mike's Cookbook",
+          "mc-timer-" + t.id + "-" + t.endsAt
         );
       });
     }
@@ -339,17 +343,17 @@
       if (Notification.permission === "default") Notification.requestPermission();
     } catch (e) {}
   }
-  function notify(title, body) {
+  function notify(title, body, tag) {
     try {
       if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
       // Prefer the service worker: its notifications survive the page and can
       // be clicked back into the app. Fall back to a page notification.
       if (navigator.serviceWorker && navigator.serviceWorker.controller) {
         navigator.serviceWorker.controller.postMessage({
-          type: "MC_TIMER_DONE", title: title, body: body
+          type: "MC_TIMER_DONE", title: title, body: body, tag: tag
         });
       } else {
-        new Notification(title, { body: body, icon: "icon.svg", tag: "mc-timer" });
+        new Notification(title, { body: body, icon: "icon.svg", tag: tag });
       }
     } catch (e) {}
   }

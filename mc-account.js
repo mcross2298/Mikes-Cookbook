@@ -115,6 +115,7 @@
       body.querySelector('#acctCodeStart').addEventListener('click', doSendCode);
     }
     appendInstallSection(body);
+    appendTimerAlertSection(body);
     appendBackupSection(body);
   }
 
@@ -136,6 +137,33 @@
       var slot = wrap.querySelector('#acctInstallBody');
       if (slot) renderInstallBody(slot);
     });
+  }
+
+  // Kitchen timer alerts on a locked phone (mc-timer-push.js). Cooking Mode
+  // asks once; this is where the answer is changed.
+  function appendTimerAlertSection(body) {
+    if (!window.MCTimerPush) return;
+    var wrap = document.createElement('div');
+    body.appendChild(wrap);
+    function paint() {
+      var st = MCTimerPush.state();
+      var ios = window.MC_INSTALL && MC_INSTALL.platform === 'ios' && !MC_INSTALL.isInstalled();
+      wrap.innerHTML = '<div class="acct-hr"></div><div class="acct-sub"><b>Kitchen timer alerts</b><br>' + ({
+        on: 'On. This phone alerts you when a timer ends, even locked.',
+        off: 'Off. Timers only ring while the app is open.',
+        ask: 'Get an alert when a timer ends, even with this phone locked.',
+        blocked: 'Notifications are off for this app. Turn them on in your phone’s settings to get timer alerts.',
+        'signed-out': 'Sign in to get an alert when a timer ends, even with this phone locked.',
+        unsupported: ios ? 'Add the app to your Home Screen and open it from there to get timer alerts on a locked phone.'
+          : 'This browser can’t show alerts on a locked phone.'
+      })[st] + '</div>' + (st === 'on' || st === 'off' || st === 'ask'
+        ? '<button type="button" class="acct-btn acct-secondary" id="acctTimerAlerts">' + (st === 'on' ? 'Turn off' : 'Turn on') + '</button>' : '');
+      var btn = wrap.querySelector('#acctTimerAlerts');
+      if (btn) btn.addEventListener('click', function () {
+        if (st === 'on') { MCTimerPush.disable(); paint(); } else MCTimerPush.enable().then(paint);
+      });
+    }
+    paint();
   }
 
   function renderInstallBody(slot) {
