@@ -977,13 +977,13 @@
 
   /* ── Bi-directional macro/ingredient scaling (roadmap §2.4) ─────────── */
   // Re-solves against the current state.macroTarget and re-renders every
-  // pane that reads effectiveServing() — mirrors changeServing()'s own
-  // "touch every dependent pane" pattern above.
+  // pane that reads effectiveServing(). Not renderHeader(): the target fields
+  // live there, and rebuilding the one being typed in drops focus (and the
+  // phone's keyboard) after a single digit. The panel repaints its own result.
   function macroTargetChanged(r) {
     var t = state.macroTarget;
     var hasAny = t && (t.protein_g || t.calories || t.carbs_g);
     state.macroSolved = hasAny ? MCScale.solveScaleForTarget(r, nativeServing(r), t) : null;
-    renderHeader(r);
     renderMacros(r);
     renderGrocery(r);
     renderRecipe(r);
@@ -1023,6 +1023,7 @@
         state.macroTarget = state.macroTarget || {};
         state.macroTarget[key] = i.value;
         macroTargetChanged(r);
+        paintResult();
       });
       return i;
     }
@@ -1030,7 +1031,16 @@
     fields.appendChild(targetInput("calories", "Calories"));
     fields.appendChild(targetInput("carbs_g", "Carbs (g)"));
     wrap.appendChild(fields);
-
+    var result = el("div");
+    wrap.appendChild(result);
+    function paintResult() {
+      result.innerHTML = "";
+      result.appendChild(scaleTargetResult());
+    }
+    paintResult();
+    return wrap;
+  }
+  function scaleTargetResult() {
     var solved = state.macroSolved;
     if (solved && solved.scale != null) {
       var m = solved.achieved, parts = [];
@@ -1053,16 +1063,15 @@
         msg += " Note: that's outside the " + SERVING_MIN + "–" + SERVING_MAX +
           " serving range this recipe's amounts were written for — the numbers scale linearly, but check them before you shop.";
       }
-      wrap.appendChild(el("p", "scale-result" + (solved.exact ? "" : " scale-result-approx"), esc(msg)));
-    } else if (solved && solved.scale == null) {
-      wrap.appendChild(el("p", "scale-result scale-result-approx",
-        "This recipe doesn't have " + esc(solved.driver.replace("_g", "").replace("_", " ")) +
-        " data to scale against — try a different target, or switch back to Servings."));
-    } else {
-      wrap.appendChild(el("p", "rf-hint",
-        "Enter a target and the ingredient list scales to match — leave everything blank to go back to picking a serving count."));
+      return el("p", "scale-result" + (solved.exact ? "" : " scale-result-approx"), esc(msg));
     }
-    return wrap;
+    if (solved) {
+      return el("p", "scale-result scale-result-approx",
+        "This recipe doesn't have " + esc(solved.driver.replace("_g", "").replace("_", " ")) +
+        " data to scale against — try a different target, or switch back to Servings.");
+    }
+    return el("p", "rf-hint",
+      "Enter a target and the ingredient list scales to match — leave everything blank to go back to picking a serving count.");
   }
 
   /* ── Tab 1: Overview & Macros ─────────────────────────────────────── */
