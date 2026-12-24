@@ -1441,6 +1441,26 @@ const ok = (n, c) => { console.log((c ? 'PASS ' : 'FAIL ') + n); if (!c) fails++
     }
   }
 
+  // Typing a macro target used to rebuild the field being typed in, so focus
+  // (and a phone's keyboard) went after one digit: "120" was read as 1 g.
+  {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    const mp = await ctx.newPage();
+    await mp.goto(B + '/recipe.html?id=lemon-garlic-shrimp-rice-bowl', { waitUntil: 'networkidle' });
+    await mp.locator('.scale-mode-tab', { hasText: 'Hit a macro target' }).tap();
+    await mp.locator('.scale-target-input').first().tap();
+    await mp.keyboard.type('123', { delay: 40 });
+    const typed = await mp.evaluate(() => ({
+      value: document.querySelector('.scale-target-input').value,
+      focused: document.activeElement === document.querySelector('.scale-target-input'),
+      result: (document.querySelector('.scale-result') || {}).textContent || '',
+    }));
+    ok('macro target: every digit typed lands in the field (' + typed.value + ')', typed.value === '123');
+    ok('macro target: the field keeps focus while typing', typed.focused);
+    ok('macro target: the result follows the whole number', typed.result.indexOf('123g protein') >= 0);
+    await ctx.close();
+  }
+
   // Device Check loads every module it lists (fleet audit C-CART-002: it
   // loaded mc-grocery.js without mc-units.js and threw on load).
   {
