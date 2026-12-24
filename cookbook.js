@@ -1160,14 +1160,23 @@
     return card;
   }
 
+  // `e.photo` is only a marker; the bytes are in mc-photos.js. Null while its
+  // cache is cold, or when the entry synced from a phone that has the photo.
+  function cookPhotoUrl(r, e) {
+    if (!e.photo) return null;
+    if (typeof e.photo === "string") return e.photo;   // not migrated yet
+    return window.MCPhotos ? MCPhotos.urlFor("cook", r.recipe_id, e.at) : null;
+  }
+
   function cookEntryRow(r, e) {
     var row = el("div", "cook-entry");
+    var url = cookPhotoUrl(r, e);
 
-    if (e.photo) {
+    if (url) {
       var img = el("img", "cook-entry-photo");
-      img.src = e.photo;
+      img.src = url;
       img.alt = "Photo from " + fmtDate(e.at);
-      img.addEventListener("click", function () { openPhotoView(e.photo); });
+      img.addEventListener("click", function () { openPhotoView(url); });
       row.appendChild(img);
     } else {
       var add = el("button", "cook-entry-add", "📷");
@@ -2015,15 +2024,16 @@
     // mc-photos.js fires this once its IndexedDB-backed cache is warm — see
     // that file's header for why photoFor() has to stay synchronous, and
     // why that means a cover/cook-log photo can be a beat late to first
-    // paint rather than blocking it. renderHero() + refreshPhotoWidget() are
-    // the only two render paths this needs: both read nothing but
-    // photoFor(), touch nothing else in the DOM, and touch no state a cook
-    // could have already changed. Deliberately NOT renderHeader() — that
-    // rebuilds the WHOLE header (serving stepper included) just to refresh
-    // two small pieces that already have their own narrow updaters.
+    // paint rather than blocking it. The hero, the photo widget and the
+    // cook log's thumbnails (renderMacros) are the only render paths this
+    // needs, and none holds state a cook could have changed. Deliberately
+    // NOT renderHeader() — that rebuilds the WHOLE header (serving stepper
+    // included) just to refresh two small pieces that already have their own
+    // narrow updaters.
     document.addEventListener("mc:photosready", function () {
       renderHero(r);
       refreshPhotoWidget(r);
+      renderMacros(r);
     });
   }
 

@@ -1441,6 +1441,31 @@ const ok = (n, c) => { console.log((c ? 'PASS ' : 'FAIL ') + n); if (!c) fails++
     }
   }
 
+  // A cook-log photo's thumbnail is the photo. The entry stores only a marker
+  // (`true`) since the bytes moved to IndexedDB, and the row used that marker
+  // as the image address, so every photo drew as a broken image.
+  {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    const cp = await ctx.newPage();
+    await cp.goto(B + '/recipe.html?id=' + noPhotoId, { waitUntil: 'networkidle' });
+    await cp.locator('.cook-log-btn').tap();
+    const [chooser] = await Promise.all([cp.waitForEvent('filechooser'), cp.locator('.cook-entry-add').tap()]);
+    await chooser.setFiles({ name: 'dinner.png', mimeType: 'image/png', buffer: Buffer.from(DATA_URL.split(',')[1], 'base64') });
+    const drawn = () => cp.waitForFunction(() => {
+      const i = document.querySelector('.cook-entry-photo');
+      return !!i && i.complete && i.naturalWidth > 0;
+    }, null, { timeout: 5000 }).then(() => true, () => false);
+    ok('cook log: an added photo draws in its row', await drawn());
+    await cp.reload({ waitUntil: 'networkidle' });
+    ok('cook log: the photo still draws after a reload', await drawn());
+    await cp.evaluate(() => { const i = document.querySelector('.cook-entry-photo'); if (i) i.click(); });
+    ok('cook log: tapping it opens the photo full screen', await cp.waitForFunction(() => {
+      const i = document.querySelector('.photo-view img');
+      return !!i && i.complete && i.naturalWidth > 0;
+    }, null, { timeout: 5000 }).then(() => true, () => false));
+    await ctx.close();
+  }
+
   // Device Check loads every module it lists (fleet audit C-CART-002: it
   // loaded mc-grocery.js without mc-units.js and threw on load).
   {
