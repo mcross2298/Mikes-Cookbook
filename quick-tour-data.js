@@ -109,7 +109,7 @@
         {tx:"Open the <b>combined grocery list</b> — every recipe merged into one, by aisle, with a small dot under any estimated quantity you can tap to see how it was worked out."},
         {tx:"Tap <span class='tap'>🧂</span> on any item to mark it a pantry staple — it drops off the buy list. Tap <span class='tap'>📏</span> to record <b>how much you have</b>; if it's less than a recipe needs, the item comes back on the list showing exactly how much more to buy."},
         {tx:"Check items off as you shop; the plan remembers what's done."},
-        {tx:"Cooked it? <b>Log</b> on Home, a tick in the planner, or <b>🍳 Cooked it</b> on the recipe all do the same job for a meal planned today: the plan, your cook log and the tracker, once."}
+        {tx:"Cooked it? <b>Log</b> on Home, a tick in the planner, or <b>🍳 Cooked it</b> on the recipe all do the same job for a meal planned today: the plan, your cook log and the tracker, once. Tick a meal a day or two late and it counts for the day it was planned."}
       ],
       tip:"Each plan belongs to one week, Monday to Sunday. On Monday last week's plan moves to <b>Past weeks</b> by itself, with what you cooked, and Home offers a new one. Tap <b>Reuse</b> there to bring any week back. Planning on a Saturday or Sunday with nothing on this week's plan? It's for <b>next week</b>.",
       cta:{ico:'🗓️',label:'Try it now',name:'Open the weekly planner',href:'index.html#planner'}

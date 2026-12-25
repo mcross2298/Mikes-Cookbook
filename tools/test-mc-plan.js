@@ -49,6 +49,14 @@ const next = { meals: [meal(at(19), { day: 'Sun' })], weekOf: '2026-12-21' };
 eq('next Sunday\'s dinner is not today\'s', [P.todaysMeals(next, at(20)).length, P.todaysMeals(next, at(27)).length], [0, 1]);
 eq('last Monday\'s dinner is not today\'s', P.todaysMeals({ meals: [meal(at(14))], weekOf: '2026-12-14' }, at(21)).length, 0);
 
+const when = (day, slot, now) => { const d = P.eatenAt({ day, slot }, '2026-12-14', now); return [P.dayKey(d), d.getHours()]; };
+eq('ticked late: its planned day, at its slot', [when('Mon', 'Dinner', at(16, 9)), when('Tue', 'Breakfast', at(16, 9)), when('Mon', null, at(16, 9))], [['2026-12-14', 18], ['2026-12-15', 8], ['2026-12-14', 12]]);
+eq('ticked on the day, or early: now', [when('Wed', 'Dinner', at(16, 9)), when('Fri', 'Dinner', at(16, 9)), when(null, 'Dinner', at(16, 9))], Array(3).fill(['2026-12-16', 9]));
+const G = { kcal: 2400, p: 150, f: 80, c: 220 }, din = P.DAYS.map((day) => ({ day, slot: 'Dinner' }));
+eq('seven dinners: a third of seven days', P.goalShare(G, din), { meals: 7, kcal: 5600, p: 350, f: 187, c: 513 });
+eq('three meals a day: the whole goal', P.goalShare(G, din.concat(din.map((m) => ({ day: m.day, slot: 'Lunch' })), din.map((m) => ({ day: m.day, slot: 'Breakfast' })))).kcal, 2400 * 7);
+eq('two dishes in one dinner are one meal; no day counts by itself', P.goalShare(G, [din[0], din[0], {}, {}]).meals, 3);
+
 const m = (kcal) => ({ calories: kcal, protein_g: 30.4, fat_g: 10, carbs_g: 20 });
 eq('macros: the tier asked for, then the native one, then any', [
   P.macrosOf({ native_serving: 4, macro_profiles: { serving_2: m(1), serving_4: m(2) } }, 2).kcal,

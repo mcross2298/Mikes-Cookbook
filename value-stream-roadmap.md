@@ -18,6 +18,8 @@ this file, a commit or a PR.
 | A draft made midweek | Today through Sunday. |
 | Protein left | Subtracts what is logged and what is still planned today, and says so. |
 | Recap | Monday to Sunday. Sunday recaps this week, Monday the week just ended. One dismissal covers both days. |
+| A meal ticked late | It counts for its planned day, in the cook log, tracker and macro history. |
+| The planner's goal bar | A third of a day's goals for each planned meal, not seven full days. |
 
 ## Fixed
 
@@ -49,6 +51,8 @@ this file, a commit or a PR.
 | 24 | Un-ticking a meal, or removing one with no signal before the app closed, was undone by the next sync. | Removals hold across page loads. | rehearsal `phones`, `test-mc-sync-merge.js` |
 | 25 | An app update, or news from another phone, reloaded the page over a half-typed recipe (#217). | It waits until the form is closed. | rehearsal `typing`, `smoke-test.js` |
 | 26 | The kitchen card said nothing is sent anywhere, also to a signed-in cook. | It says where the log is kept. | `smoke-test.js` |
+| 27 | Ticking Monday's dinner on Wednesday logged it on Wednesday. | On its planned day. | rehearsal `late`, `test-mc-plan.js` |
+| 28 | A week of dinners was held against seven full days of goals, so it always looked far short. | Against those meals' share. | rehearsal `late`, `test-mc-plan.js` |
 
 ## Rules to know
 
@@ -57,7 +61,7 @@ this file, a commit or a PR.
   `:mealplan:macrohistory`. Go through `MCPlan`; never write one of them alone.
 - A cook entry with `meal` belongs to a planned meal, and its tracker entry is
   `pm-<uid>`. That is what lets two phones agree.
-- A day is the phone's own date.
+- A day is the phone's own date. A late tick is dated by `MCPlan.eatenAt()`.
 - Two phones with plans for different weeks: the later week stands, the other
   goes to Past weeks.
 
@@ -67,8 +71,6 @@ this file, a commit or a PR.
 |---|---|
 | The workout app's "today's meals" (`mc-bridge.js`) matches by weekday only, so on a weekend it can show next week's dinner as today's, and last week's until the Cookbook is opened. | Shared file, owned by 4-Weeks-to-Open-. It should read `weekOf`. |
 | A tracker entry removed or changed on one phone can come back from the other. | `mergeMacros()` is shared by both apps and unions entries. Needs one change in both. |
-| Ticking an earlier day's dinner logs it on the day you tick it. | Owner's call: the planned day or today. |
-| The planner compares a week of planned dinners with 7 full days of goals. | Owner's call: what the bar should compare. |
 | "Remove from phone" when signing out never appears here: the Cookbook has neither the dialog nor the clearing code it calls. Signing in with a different account on the same phone would mix the two. | Found by reading; not run. Needs its own change. |
 | A recipe added on Saturday while this week's plan is still running is filed with this week on Monday. | Follows the weekend decision above. |
 

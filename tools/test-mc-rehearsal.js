@@ -182,6 +182,27 @@ const CASES = {
     ok('once eaten it is simply today', /^102 g protein left today · /.test((await text(d, '.refuel-reason'))[0]), true);
   },
 
+  // Monday's dinner, ticked on Wednesday, was Monday's.
+  async late() {
+    const d = await phone(new FakeCloud(), ET(16, '09:00'), Object.assign({}, goals, plan('2026-12-14', meal('a', CHILI, 'Mon', 'Dinner'), meal('b', BOWL, 'Wed', 'Dinner'))), false);
+    await d.open('index.html#planner');
+    await d.page.locator('.plan-complete').first().click();
+    ok('the toast names the day', await until(async () => (await d.page.evaluate(() => document.body.innerText)).includes('Logged for Monday.'), true), true);
+    ok('tracker and macro history have it on Monday', [await eaten(d, '2026-12-14'), await eaten(d, '2026-12-16'), (await d.get(MACRO)).map((e) => e.date)], [1, 0, ['2026-12-14']]);
+    await d.open('recipe.html?id=' + CHILI);
+    ok('so does the cook log', (await text(d, '.cook-log-last'))[0], 'Last cooked 2 days ago · 1 time');
+    await d.open('index.html#planner'); await d.page.reload();
+    await d.page.locator('.plan-complete').first().click(); await sleep(200);
+    ok('un-ticking takes it back from Monday', [await eaten(d, '2026-12-14'), cooks(await d.get(COOKED)), (await d.get(MACRO)).length], [0, 0, 0]);
+    // Already in Monday's tracker: the same plate.
+    await d.page.evaluate((t) => MCTrackerStore.addEntry({ name: 'Chicken Fajita Sweet Potato Bowl', source: 'recipe', unit: 'serving', qty: 1, per: { kcal: 472, p: 48, f: 9, c: 42 } }, t), Date.parse(ET(14)));
+    await d.page.locator('.plan-complete').first().click(); await sleep(200);
+    ok('logged on Monday, ticked on Wednesday: one plate', await eaten(d, '2026-12-14'), 1);
+    await d.page.getByRole('button', { name: 'Grocery', exact: true }).click(); await sleep(600);
+    ok('the goal bar compares two dinners with two dinners\u2019 share', await d.page.evaluate(() => [...document.querySelectorAll('.macro-goals-card .card-label, .macro-goals-card .macro-goal-nums')].slice(0, 2).map((e) => e.textContent)), ['Planned nutrition · 2 meals', '923 / 1600 kcal']);
+    ok('nothing broke', d.errors, []);
+  },
+
   async shopping() {
     const d = await phone(new FakeCloud(), ET(14, '09:00'), plan('2026-12-14', meal('a', CHILI, 'Mon', 'Dinner')), false);
     const pane = async () => { await d.open('index.html#planner'); await d.page.reload(); await d.page.getByRole('button', { name: 'Grocery', exact: true }).click(); await sleep(900); };

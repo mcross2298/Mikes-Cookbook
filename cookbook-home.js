@@ -793,9 +793,11 @@
      the thing" action. beforeTotals is a snapshot taken by the caller BEFORE
      toggleMealCompleted() runs, so this can tell "logging this meal is what
      just pushed a macro over goal" apart from an ordinary log. */
-  function celebrateMealLogged(beforeTotals) {
-    var msg = "Logged for today.";
-    if (window.MCTrackerStore && beforeTotals) {
+  function celebrateMealLogged(beforeTotals, uid) {
+    var m = planMeals().filter(function (x) { return x.uid === uid; })[0];
+    var late = !!(m && m.cookLogAt && MCPlan.daysAgo(m.cookLogAt) > 0);
+    var msg = "Logged for " + (late ? DAY_LONG[m.day] || m.day : "today") + ".";
+    if (!late && window.MCTrackerStore && beforeTotals) {
       var goals = MCTrackerStore.getGoals();
       var after = MCTrackerStore.totalsOf(MCTrackerStore.entriesFor(MCTrackerStore.todayKey()));
       if (goals && goals.p && beforeTotals.p < goals.p && after.p >= goals.p) {
@@ -2059,7 +2061,7 @@
         logBtn.addEventListener("click", function () {
           var before = todayTotalsSnapshot();
           toggleMealCompleted(m.uid);
-          celebrateMealLogged(before);
+          celebrateMealLogged(before, m.uid);
           renderHome();
         });
         row.appendChild(logBtn);
@@ -3030,7 +3032,7 @@
       var completing = !m.completed;
       var before = completing ? todayTotalsSnapshot() : null;
       var weekJustFinished = toggleMealCompleted(m.uid);
-      if (completing) celebrateMealLogged(before);
+      if (completing) celebrateMealLogged(before, m.uid);
       refresh();
       if (weekJustFinished) openSaveWeekPrompt();
     });
@@ -3653,14 +3655,15 @@
   }
 
   function renderMacroGoalsBar(totals, goals) {
-    var weekGoal = { kcal: goals.kcal * 7, p: goals.p * 7, f: goals.f * 7, c: goals.c * 7 };
+    var n = goals.meals;
     var card = el("div", "card macro-goals-card");
-    card.appendChild(el("p", "card-label", "Weekly nutrition · goals × 7 days"));
+    card.appendChild(el("p", "card-label", "Planned nutrition · " + n + (n === 1 ? " meal" : " meals")));
+    card.appendChild(el("p", "macro-foot", "Goal: a third of your day for each planned meal."));
     [
-      { label: "Calories", val: totals.kcal, goal: weekGoal.kcal, unit: "kcal" },
-      { label: "Protein",  val: totals.p,    goal: weekGoal.p,    unit: "g" },
-      { label: "Fat",      val: totals.f,    goal: weekGoal.f,    unit: "g" },
-      { label: "Carbs",    val: totals.c,    goal: weekGoal.c,    unit: "g" }
+      { label: "Calories", val: totals.kcal, goal: goals.kcal, unit: "kcal" },
+      { label: "Protein",  val: totals.p,    goal: goals.p,    unit: "g" },
+      { label: "Fat",      val: totals.f,    goal: goals.f,    unit: "g" },
+      { label: "Carbs",    val: totals.c,    goal: goals.c,    unit: "g" }
     ].forEach(function (row) {
       var pct = row.goal > 0 ? Math.min(100, Math.round(row.val / row.goal * 100)) : 0;
       var r = el("div", "macro-goal-row");
@@ -3821,7 +3824,7 @@
 
       // C4: Macro goals bar — only when goals exist in MC Training's calculator
       var goals = loadMacroGoals();
-      if (goals) body.appendChild(renderMacroGoalsBar(computeWeekMacros(meals), goals));
+      if (goals) body.appendChild(renderMacroGoalsBar(computeWeekMacros(meals), MCPlan.goalShare(goals, meals)));
 
       body.appendChild(el("p", "macro-foot",
         "Quantities combine identical items across your planned meals. " +

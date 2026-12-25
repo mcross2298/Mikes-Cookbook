@@ -383,7 +383,8 @@
   function cookedEntries(id) {
     var list = loadCooked()[id];
     if (!Array.isArray(list)) return [];
-    return list.map(normalizeEntry).filter(function (e) { return e.at; });
+    return list.map(normalizeEntry).filter(function (e) { return e.at; })
+      .sort(function (a, b) { return a.at < b.at ? -1 : a.at > b.at ? 1 : 0; });   // a late tick or a sync can arrive out of order
   }
   function logCooked(id) {
     var map = loadCooked();

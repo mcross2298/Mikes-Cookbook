@@ -37,6 +37,7 @@
   var DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
   var HISTORY_MAX = 12;
   var ADOPT_MS = 3 * 3600000;
+  var SLOT_HOUR = { Breakfast: 8, Lunch: 12, Dinner: 18 };
 
   /* ── Calendar days ──────────────────────────────────────────────────── */
   function toDate(v) { return v == null ? new Date() : v instanceof Date ? new Date(v.getTime()) : new Date(v); }
@@ -153,10 +154,36 @@
       DAYS: DAYS, HISTORY_MAX: HISTORY_MAX, dayKey: dayKey, addDays: addDays, dayCode: dayCode, mondayOf: mondayOf,
       daysAgo: daysAgo, weekLabel: weekLabel, newPlanWeek: newPlanWeek, addedAt: addedAt, weekOf: weekOf,
       isCurrent: isCurrent, todaysMeals: todaysMeals, daysLeft: daysLeft, macroTier: macroTier,
-      macrosOf: macrosOf, snapshot: snapshot, capHistory: capHistory, autoWeek: autoWeek
+      macrosOf: macrosOf, eatenAt: eatenAt, goalShare: goalShare, snapshot: snapshot, capHistory: capHistory, autoWeek: autoWeek
     };
   }
   if (typeof window === "undefined" || window.MCPlan) return;
+
+  // When a planned meal was eaten, for the log. Ticked on its own day (or ahead
+  // of it) that is now; ticked late, it is its planned day, at its slot's hour
+  // (owner decision 2026-12-25). The seconds stay, so two entries never share
+  // a timestamp, which is what the cook log and the sync tell them apart by.
+  function eatenAt(m, week, now) {
+    var t = toDate(now), i = DAYS.indexOf(m && m.day);
+    if (!week || i < 0 || addDays(week, i) >= dayKey(t)) return t;
+    var d = fromKey(addDays(week, i));
+    d.setHours(SLOT_HOUR[m.slot] || 12, 0, t.getSeconds(), t.getMilliseconds());
+    return d;
+  }
+  // The part of a day's goals the planned meals stand for: a third each, the
+  // share the recipe picker already sizes a serving to. Two dishes in one slot
+  // are one meal.
+  function goalShare(goals, meals) {
+    var seen = {}, n = 0;
+    (meals || []).forEach(function (m) {
+      var k = m.day && m.slot ? m.day + "|" + m.slot : null;
+      if (k && seen[k]) return;
+      if (k) seen[k] = 1;
+      n++;
+    });
+    var part = function (v) { return Math.round((v || 0) * n / 3); };
+    return { meals: n, kcal: part(goals.kcal), p: part(goals.p), f: part(goals.f), c: part(goals.c) };
+  }
 
   /* ── Storage ────────────────────────────────────────────────────────── */
   function read(key, fallback) {
@@ -216,14 +243,16 @@
 
   /* ── Logging a planned meal: plan, cook log, macro history, tracker ──── */
   function trackerId(uid) { return "pm-" + uid; }
-  function logInto(m, r) {
-    var at = new Date().toISOString(), macros = macrosOf(r, m.serving);
+  function atOf(e) { return String((typeof e === "string" ? e : e && e.at) || ""); }
+  function logInto(m, r, week) {
+    var when = eatenAt(m, week), late = dayKey(when) !== dayKey(), at = when.toISOString(), macros = macrosOf(r, m.serving);
     m.completed = true; m.completedAt = at; m.cookLogAt = at;
     stamp(m);
     var cooked = read(COOKED_KEY, {});
     if (Array.isArray(cooked)) cooked = {};
     // `meal` lets the sync see that two phones logged one dinner.
-    cooked[m.id] = (Array.isArray(cooked[m.id]) ? cooked[m.id] : []).concat({ at: at, photo: null, meal: m.uid });
+    cooked[m.id] = (Array.isArray(cooked[m.id]) ? cooked[m.id] : []).concat({ at: at, photo: null, meal: m.uid })
+      .sort(function (a, b) { return atOf(a) < atOf(b) ? -1 : atOf(a) > atOf(b) ? 1 : 0; });
     write(COOKED_KEY, cooked);
     if (!macros) return;
     var hist = read(MACRO_KEY, []);
@@ -233,12 +262,13 @@
     write(MACRO_KEY, hist);
     var T = window.MCTrackerStore;
     if (!T) return;
-    var title = (r && r.title) || m.id, key = T.todayKey();
+    var title = (r && r.title) || m.id, key = dayKey(when);
     // Already logged from the recipe's own "Log to tracker" button: the same
-    // plate, so the tracker keeps that one entry.
+    // plate, so the tracker keeps that one entry. For a late tick, any time on
+    // the planned day.
     var mine = T.entriesFor(key).some(function (e) {
       return e && e.source === "recipe" && e.name === title && !/^pm-/.test(e.id || "") &&
-        Date.now() - (e.ts || 0) < ADOPT_MS;
+        (late || Date.now() - (e.ts || 0) < ADOPT_MS);
     });
     if (mine) return;
     var entry = T.addEntry({ name: title, source: "recipe", unit: "serving", qty: 1, per: macros }, Date.parse(at), trackerId(m.uid));
@@ -268,7 +298,7 @@
   function complete(uid, r) {
     var p = load(), m = find(p, uid);
     if (!m || m.completed) return null;
-    logInto(m, r);
+    logInto(m, r, p.weekOf);
     save(p);
     return { meal: m, allDone: p.meals.every(function (x) { return x.completed; }) };
   }
@@ -327,7 +357,7 @@
   window.MCPlan = {
     DAYS: DAYS, dayKey: dayKey, addDays: addDays, dayCode: dayCode, mondayOf: mondayOf, daysAgo: daysAgo,
     weekLabel: weekLabel, newPlanWeek: newPlanWeek, addedAt: addedAt, weekOf: weekOf, isCurrent: isCurrent,
-    todaysMeals: todaysMeals, daysLeft: daysLeft, macroTier: macroTier, macrosOf: macrosOf, snapshot: snapshot,
+    todaysMeals: todaysMeals, daysLeft: daysLeft, macroTier: macroTier, macrosOf: macrosOf, eatenAt: eatenAt, goalShare: goalShare, snapshot: snapshot,
     capHistory: capHistory, load: load, save: save, stamp: stamp, newUid: newUid, makeMeal: makeMeal, add: add, remove: remove,
     complete: complete, uncomplete: uncomplete, swap: swap, plannedToday: plannedToday, planName: planName, cookRemoved: cookRemoved,
     fileWeek: fileWeek, defaultLabel: defaultLabel, rollover: rollover, onWriteFail: null
