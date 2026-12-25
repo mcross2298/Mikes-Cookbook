@@ -51,6 +51,7 @@
       // Fleet audit FLEET-F2-001
       consumeWriteAllowed: function () { return consumeWriteAllowed.apply(null, arguments); },
       hashStr: function () { return hashStr.apply(null, arguments); },
+      sameData: function () { return sameData.apply(null, arguments); },
       // C2 regression coverage (tools/test-mc-sync-merge.js): pull/push and
       // the snapshot/blocked bookkeeping close over `client`/`user`, which
       // only exist once the MC_SB.configured guard below passes — so unlike
@@ -134,7 +135,7 @@
     'mc_activity':        'replace',
     'mc_workout_log_v1':  'replace'
   };
-  var PUSH_MS = 30000;
+  var PUSH_MS = 30000, PULL_MS = 60000;
 
   var client = null, user = null;
   var snapshot = {};            // store_key -> JSON string last in sync with server
@@ -142,6 +143,8 @@
   // quota). push() must never upload the un-merged local value over what
   // the server already has for that key — see writeVal()/pullKey() below.
   var blocked = {};
+  // store_key -> the row's updated_at when this device last read or wrote it.
+  var stamps = {};
   var pulledChange = false;
   var status = { lastPush: 0, lastPull: 0, signedIn: false };
 
@@ -178,6 +181,16 @@
   function consumeOwnerPresent() {
     return ['mc_setlog_v1', 'mc_prefs_v1', 'mc_active_prog', 'mc_program_progress_v1']
       .some(function (k) { return readRaw(k) != null; });
+  }
+  // The same content, whatever order its keys are in: Postgres jsonb does not
+  // keep key order, so comparing text called every pulled store a change.
+  function canon(v) {
+    if (Array.isArray(v)) return v.map(canon);
+    if (!v || typeof v !== 'object') return v;
+    var o = {}; Object.keys(v).sort().forEach(function (k) { o[k] = canon(v[k]); }); return o;
+  }
+  function sameData(a, b) {
+    return a === b || (a != null && b != null && JSON.stringify(canon(parse(a))) === JSON.stringify(canon(parse(b))));
   }
   function parse(s) { try { return JSON.parse(s); } catch (e) { return null; } }
   function writeVal(k, v) {
@@ -269,9 +282,25 @@
     return out;
   }
 
+  // A plan is for one week (mc-plan.js). Two phones on the same week union
+  // their meals. On different weeks the later one stands whole: mixing them
+  // would put last Monday's dinner back on next Monday. pull() files the other.
+  function weekOfPlan(p) {
+    var P = typeof window !== 'undefined' && window.MCPlan;
+    if (!p || !Array.isArray(p.meals) || !p.meals.length) return null;
+    return P ? P.weekOf(p) : p.weekOf || null;
+  }
   function mergePlan(local, remote) {
     local = local || {}; remote = remote || {};
-    return { meals: mergeMealsByUid(local.meals, remote.meals) };
+    // A phone still on the older app sends no weekOf; the dated copy knows.
+    var lw = weekOfPlan(local), rw = weekOfPlan(remote);
+    if (lw && rw && lw !== rw && local.weekOf && remote.weekOf) return lw > rw ? local : remote;
+    var out = { meals: mergeMealsByUid(local.meals, remote.meals) };
+    var starts = [local.startedAt, remote.startedAt].filter(Boolean).sort();
+    if (starts.length) out.startedAt = starts[0];
+    var week = (lw && local.weekOf) || (rw && remote.weekOf) || lw || rw;
+    if (week) out.weekOf = week;
+    return out;
   }
 
   // grocery / favorites / pantry: [ "id", ... ] — plain string array,
@@ -294,8 +323,19 @@
 
   // saved week blocks: [ {savedAt,label,meals} ] — archival snapshots, never
   // edited in place once saved, so union by savedAt is exact.
+  // The exception is a week two phones each filed on Monday: one entry, with
+  // the meals and ticks of both.
   function mergeHistoryBySavedAt(local, remote) {
-    return mergeArrayByField(local, remote, 'savedAt');
+    var other = {};
+    (Array.isArray(remote) ? remote : []).forEach(function (w) { if (w && w.auto) other[w.savedAt] = w; });
+    return mergeArrayByField(local, remote, 'savedAt').map(function (w) {
+      var o = w.auto && other[w.savedAt];
+      if (!o || o === w) return w;
+      var out = {}; for (var k in w) out[k] = w[k];
+      out.meals = mergeMealsByUid(w.meals, o.meals);
+      out.grocery = mergeStringSet(w.grocery, o.grocery);
+      return out;
+    });
   }
 
   // cook log: { [recipe_id]: [{at,photo}] } — a dict of per-recipe arrays.
@@ -306,6 +346,17 @@
   function normalizeCookedEntry(e) {
     return typeof e === 'string' ? { at: e, photo: null } : e;
   }
+  // One planned dinner logged on two phones is one cook: keep the entry with a
+  // photo, else the first.
+  function onePerMeal(list) {
+    var best = {};
+    list.forEach(function (e) {
+      if (!e.meal) return;
+      var b = best[e.meal];
+      if (!b || (!!e.photo !== !!b.photo ? e.photo : e.at < b.at)) best[e.meal] = e;
+    });
+    return list.filter(function (e) { return !e.meal || best[e.meal] === e; });
+  }
   function mergeCookedByRecipe(local, remote) {
     local = local || {}; remote = remote || {};
     var out = {}, ids = {}, id;
@@ -314,7 +365,7 @@
     for (id in ids) {
       var l = (Array.isArray(local[id]) ? local[id] : []).map(normalizeCookedEntry);
       var r = (Array.isArray(remote[id]) ? remote[id] : []).map(normalizeCookedEntry);
-      out[id] = mergeArrayByField(l, r, 'at');
+      out[id] = onePerMeal(mergeArrayByField(l, r, 'at'));
     }
     return out;
   }
@@ -372,11 +423,13 @@
 
   // ---- sync cycle ----------------------------------------------------------
   function pull() {
-    return client.from(TABLE).select('store_key, data').eq('user_id', user.id)
+    try { noteRecordRemovals(); } catch (e) {}   // before the merge can put a removed entry back
+    return client.from(TABLE).select('store_key, data, updated_at').eq('user_id', user.id)
       .then(function (r) {
         if (r.error) throw r.error;
         var remoteByKey = {};
-        (r.data || []).forEach(function (row) { remoteByKey[row.store_key] = row.data; });
+        stamps = {};
+        (r.data || []).forEach(function (row) { remoteByKey[row.store_key] = row.data; stamps[row.store_key] = row.updated_at || null; });
         // Owned stores (STORES) are pulled+merged and later pushed; consumed
         // stores (CONSUME) are pulled read-only and never pushed (push() below
         // only ever iterates STORES). Both kinds now have real rendered
@@ -393,7 +446,7 @@
           if (!writeVal(key, remote)) return;
           marks[key] = hashStr(readRaw(key));
           try { localStorage.setItem(CONSUME_MARKS_KEY, JSON.stringify(marks)); } catch (e) {}
-          if (readRaw(key) !== before) pulledChange = true;
+          if (!sameData(readRaw(key), before)) pulledChange = true;
         }
         function pullKey(key, strategy) {
           if (strategy === 'replace') { pullConsumeKey(key); return; }
@@ -401,6 +454,7 @@
           var remote = remoteByKey[key];
           var before = readRaw(key);
           if (remote != null) {
+            if (strategy === 'plan') fileOlderWeek(local, remote);
             if (writeVal(key, mergeStore(strategy, local, remote))) {
               snapshot[key] = JSON.stringify(remote);
               blocked[key] = false;
@@ -416,7 +470,7 @@
           } else {
             snapshot[key] = null;
           }
-          if (readRaw(key) !== before) pulledChange = true;
+          if (!sameData(readRaw(key), before)) pulledChange = true;
         }
         Object.keys(STORES).forEach(function (key) { pullKey(key, STORES[key]); });
         Object.keys(CONSUME).forEach(function (key) { pullKey(key, CONSUME[key]); });
@@ -428,8 +482,17 @@
         // travels outward instead of only being applied locally.
         if (reconcileSetStores()) pulledChange = true;
         if (reconcileRecordStores()) pulledChange = true;
+        saveBase();
         status.lastPull = Date.now();
       });
+  }
+
+  // mergePlan() kept the later of two weeks; the other goes to Past weeks, in
+  // the store the same pull merges next.
+  function fileOlderWeek(local, remote) {
+    var P = window.MCPlan, lw = weekOfPlan(local), rw = weekOfPlan(remote);
+    if (!P || !lw || !rw || lw === rw || !local.weekOf || !remote.weekOf) return;
+    P.fileWeek(lw < rw ? local : remote, lw < rw ? lw : rw, [], P.defaultLabel);
   }
 
   // ---- removals for the record stores (fleet audit C-S3-002) ----------------
@@ -449,6 +512,7 @@
       cus:  { store: 'mc-cookbook:mealplan:custom',  field: 'uid' },
       urc:  { store: 'mc-cookbook:userrecipes',      field: 'recipe_id' },
       his:  { store: 'mc-cookbook:mealplan:history', field: 'savedAt' },
+      mh:   { store: 'mc-cookbook:mealplan:macrohistory', field: 'uid' },
       ck:   { store: 'mc-cookbook:cooked', cooked: true }
     };
   }
@@ -474,11 +538,12 @@
   // longer has was removed here; an id this device holds that the log says
   // is off was added back here (the removal had been applied at the last
   // pull, so it can only be here again by a new edit).
-  function inferRemovals(kind, prevVal, curVal, log, now) {
+  // prevIds stands in for prevVal when only the ids were kept (loadBase below).
+  function inferRemovals(kind, prevVal, curVal, log, now, prevIds) {
     var edits = {}, cur = {}, i, ids;
     ids = recordIds(kind, curVal);
     for (i = 0; i < ids.length; i++) cur[ids[i]] = 1;
-    recordIds(kind, prevVal).forEach(function (id) {
+    (prevIds || recordIds(kind, prevVal)).forEach(function (id) {
       var k = kind + ':' + id, e = log && log[k];
       if (!cur[id] && !(e && e.on === 0)) edits[k] = { on: 0, ts: now };
     });
@@ -512,16 +577,39 @@
   }
   var SETLOG_KEY = 'mc-cookbook:setlog';
   var RECORD_PRUNE_MS = 90 * 86400000;   // mc-setlog.js's PRUNE_DAYS
+  // What the server last held, by id, kept across page loads. `snapshot` dies
+  // with the page, so a meal removed with no signal in an app then closed left
+  // nothing to compare with, and the next pull put it back (value stream audit,
+  // December 2026). Outside the 'mc-cookbook:' prefix, so a backup never
+  // carries it; mc-export.js drops it on a restore, because what an old backup
+  // lacks was not removed.
+  var BASE_KEY = 'mc-cookbook-sync-base';
+  function loadBase() {
+    var b = parse(readRaw(BASE_KEY));
+    return b && user && b.u === user.id && b.ids ? b.ids : {};
+  }
+  function saveBase() {
+    var ids = loadBase();
+    Object.keys(RECORD_KINDS).forEach(function (kind) {
+      var s = snapshot[RECORD_KINDS[kind].store];
+      if (s != null) ids[kind] = recordIds(kind, parse(s));
+    });
+    var v = JSON.stringify({ u: user.id, ids: ids });
+    if (v !== readRaw(BASE_KEY)) {
+      try { localStorage.setItem(BASE_KEY, v); } catch (e) { return false; }
+    }
+    return true;
+  }
   function noteRecordRemovals() {
     var log = parse(readRaw(SETLOG_KEY));
     if (!log || typeof log !== 'object' || Array.isArray(log)) log = {};
-    var now = Date.now(), all = {};
+    var now = Date.now(), all = {}, base = loadBase();
     Object.keys(RECORD_KINDS).forEach(function (kind) {
       var key = RECORD_KINDS[kind].store;
-      if (blocked[key] || snapshot[key] == null) return;   // nothing confirmed on the server yet
+      if (blocked[key] || (snapshot[key] == null && !base[kind])) return;   // nothing confirmed on the server yet
       var cur = readRaw(key);
-      if (cur == null || cur === snapshot[key]) return;
-      var edits = inferRemovals(kind, parse(snapshot[key]), parse(cur), log, now);
+      if (cur == null || cur === snapshot[key] || parse(cur) == null) return;
+      var edits = inferRemovals(kind, parse(snapshot[key]), parse(cur), log, now, snapshot[key] == null ? base[kind] : null);
       for (var k in edits) all[k] = edits[k];
     });
     if (!Object.keys(all).length) return;
@@ -578,8 +666,49 @@
     return changed;
   }
 
+  // Write one row only if nobody else has since this device last read it. The
+  // unconditional upsert this replaces let a phone left open upload its old
+  // plan over the one another phone had just changed (4-Weeks-to-Open- had the
+  // same, fixed there first). Resolves { lost: true } when another got there.
+  function putRow(key, data) {
+    var row = { user_id: user.id, store_key: key, data: data, updated_at: new Date().toISOString(), device_id: DEVICE };
+    var from = client.from(TABLE), q;
+    if (stamps[key]) {
+      q = from.update({ data: data, updated_at: row.updated_at, device_id: DEVICE })
+        .eq('user_id', user.id).eq('store_key', key).eq('updated_at', stamps[key]).select('store_key');
+    } else if (key in stamps) {                       // a row with no stamp to compare
+      q = from.upsert(row, { onConflict: 'user_id,store_key' }).select('store_key');
+    } else {
+      q = from.upsert(row, { onConflict: 'user_id,store_key', ignoreDuplicates: true }).select('store_key');
+    }
+    return q.then(function (r) {
+      if (r.error) return r;
+      if (!(r.data || []).length) return { lost: true };
+      stamps[key] = row.updated_at;
+      return r;
+    });
+  }
+
+  // One at a time: two overlapping pushes would each look like another device
+  // to the other. A push that lost a row reads the newer copy, merges, and
+  // tries again; a page on its way out leaves that to the next open.
+  var pushing = null;
+  function pageHidden() { return document.visibilityState === 'hidden'; }
   function push() {
+    if (pushing) return pushing.then(push, push);
+    var p = pushOnce().then(function again(n) {
+      if (!pushOnce.lost || pageHidden() || (n = (n || 0) + 1) > 2) return;
+      return pull().then(pushOnce).then(function () { return again(n); });
+    });
+    pushing = p;
+    var clear = function () { if (pushing === p) pushing = null; };
+    p.then(clear, clear);
+    return p;
+  }
+
+  function pushOnce() {
     var ops = [];
+    pushOnce.lost = false;
     try { noteRecordRemovals(); } catch (e) {}   // C-S3-002: before the loop, so the log goes up with them
     Object.keys(STORES).forEach(function (key) {
       // A blocked key's last pulled merge never made it to disk — the local
@@ -591,24 +720,26 @@
       var cur = readRaw(key);
       if (cur == null) return;
       if (cur === snapshot[key]) return;
+      if (sameData(cur, snapshot[key])) { snapshot[key] = cur; return; }
       var data = parse(cur);
       if (data == null) return;
-      ops.push(client.from(TABLE).upsert({
-        user_id: user.id, store_key: key, data: data,
-        updated_at: new Date().toISOString(), device_id: DEVICE
-      }, { onConflict: 'user_id,store_key' }).then(function (r) {
+      ops.push(putRow(key, data).then(function (r) {
+        if (r.lost) { pushOnce.lost = true; return; }
         if (!r.error) { snapshot[key] = cur; status.lastPush = Date.now(); }
       }));
     });
-    return ops.length ? Promise.all(ops) : Promise.resolve();
+    return Promise.all(ops).then(function () { if (ops.length) saveBase(); });
   }
 
-  // a fresh device pulls data the already-rendered page can't show; reload once
+  // The page is already drawn from the old data; reload to show the new. Once a
+  // minute at most, not once a visit: an app left open all day showed the first
+  // pull's news and never the evening's. Held while the cook is mid-something
+  // (MC_BUSY, cookbook-sw.js) and tried again on every later cycle.
   function maybeReload() {
-    if (!pulledChange) return;
+    if (!pulledChange || pageHidden() || (window.MC_BUSY && window.MC_BUSY())) return;
     try {
-      if (sessionStorage.getItem('mc_sync_reloaded') === '1') return;
-      sessionStorage.setItem('mc_sync_reloaded', '1');
+      if (Date.now() - (parseInt(sessionStorage.getItem('mc_sync_reloaded'), 10) || 0) < 60000) return;
+      sessionStorage.setItem('mc_sync_reloaded', String(Date.now()));
       location.reload();
     } catch (e) {}
   }
@@ -629,12 +760,18 @@
   }
 
   function start() {
-    withSyncLock(function () {
-      return pull().then(function () { maybeReload(); return push(); });
-    }).catch(function () {});
-    var flush = function () { withSyncLock(push).catch(function () {}); };
+    // Push before the reload: a reload can cancel an upload still on its way.
+    function cycle() {
+      return Promise.resolve(withSyncLock(function () { return pull().then(push); })).then(maybeReload).catch(function () {});
+    }
+    cycle();
+    var flush = function () { return Promise.resolve(withSyncLock(push)).then(maybeReload).catch(function () {}); };
     window.addEventListener('pagehide', flush);
-    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') flush(); });
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'hidden') flush();
+      // An installed app is resumed far more often than it is reopened.
+      else if (Date.now() - status.lastPull > PULL_MS) cycle();
+    });
     setInterval(flush, PUSH_MS);
   }
 

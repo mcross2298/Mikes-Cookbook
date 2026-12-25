@@ -198,7 +198,7 @@
     try { iso = localStorage.getItem('mc-cookbook:lastBackupAt'); } catch (e) {}
     var t = iso ? Date.parse(iso) : NaN;
     if (isNaN(t)) return 'No backup yet.';
-    var d = Math.floor((Date.now() - t) / 86400000);
+    var d = window.MCPlan ? MCPlan.daysAgo(t) : Math.floor((Date.now() - t) / 86400000);
     return 'Last backup: ' + (d <= 0 ? 'today' : d === 1 ? 'yesterday' : d + ' days ago') + '.';
   }
   function appendBackupSection(body) {

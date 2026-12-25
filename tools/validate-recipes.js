@@ -376,6 +376,33 @@ function validateScalingCoherence(recipes, errors) {
   });
 }
 
+// Value stream audit, December 2026: the grocery list merges on category +
+// name, so "Butter" filed as Dairy in one recipe and Pantry in another printed
+// two rows in two aisles, each with part of the amount.
+function validateOneCategoryPerItem(recipes, errors) {
+  var sb = {};
+  sb.window = sb;
+  vm.createContext(sb);
+  ["mc-units.js", "mc-grocery.js"].forEach(function (f) {
+    vm.runInContext(fs.readFileSync(path.join(__dirname, "..", f), "utf8"), sb);
+  });
+  var seen = {};
+  recipes.forEach(function (r) {
+    var by = r.ingredients_by_serving || {};
+    Object.keys(by).forEach(function (t) {
+      (by[t] || []).forEach(function (i) {
+        if (!i || !i.item) return;
+        var n = sb.MCGrocery.groceryMergeName(i.item), first = seen[n] = seen[n] || { cat: i.category, id: r.recipe_id };
+        if (first.cat !== i.category && !first.told) {
+          first.told = true;
+          errors.push("\"" + i.item + "\" is " + first.cat + " in " + first.id + " and " + i.category + " in " + r.recipe_id +
+            ": one item, one category, or the grocery list splits it across two aisles");
+        }
+      });
+    });
+  });
+}
+
 function main() {
   var data = loadData();
   var errors = [];
@@ -385,6 +412,7 @@ function main() {
   validateMikesFavorites(data.mikesFavorites, recipeInfo.ids, errors);
   validateNutritionCoherence(data.recipes, errors);
   validateScalingCoherence(data.recipes, errors);
+  validateOneCategoryPerItem(data.recipes, errors);
 
   if (errors.length) {
     var inCI = !!process.env.GITHUB_ACTIONS;

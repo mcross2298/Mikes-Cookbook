@@ -241,6 +241,14 @@ anything reaching production):
       orphan every existing install), and a page missing its light/dark
       `theme-color` meta pair. Verifies a PNG is a **real** PNG via its 8-byte
       signature and actual `IHDR` dimensions, not just a plausible filename.
+  21a. `tools/test-mc-plan.js` — the week and calendar rules, run in four time
+      zones (New York, Los Angeles, UTC, Auckland), because a UTC day is only
+      wrong in some of them.
+  21b. `tools/test-mc-rehearsal.js <baseUrl>` — a made-up cook's weeks on real
+      pages with a stand-in cloud (`tools/fake-cloud.js`): evening logging,
+      Monday, midnight, midweek and weekend drafts, swaps, protein left, the
+      grocery list, two phones, no signal, a half-typed recipe, and a plan from
+      the version before. Run in the smoke-test step.
   22. `tools/smoke-test.js` — the one gate that opens a real page in a real
       browser and clicks something, rather than reasoning about source text or
       running a module in a vm sandbox (shipped 2026-08-02, closing the CI gap
@@ -377,6 +385,7 @@ node tools/check-docs.js
 node tools/check-tour-coverage.js --check
 node tools/test-mc-bridge.js && node tools/test-mc-sync-merge.js
 node tools/test-mc-setlog.js
+node tools/test-mc-plan.js
 node tools/test-kitchen-timer-push.js
 node tools/test-mc-timers.js && node tools/test-mc-data.js
 node tools/test-mc-units.js

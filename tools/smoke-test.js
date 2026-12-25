@@ -381,6 +381,29 @@ const ok = (n, c) => { console.log((c ? 'PASS ' : 'FAIL ') + n); if (!c) fails++
     console.log('SKIP timer chip tests — no duration in this recipe\'s steps');
   }
 
+  // ── …and while a recipe is half typed (#217) ───────────────────────────
+  errors.length = 0;
+  await page.goto(B + '/index.html', { waitUntil: 'networkidle' });
+  if (await page.evaluate(() => !!navigator.serviceWorker.controller)) {
+    await page.evaluate(() => MCRecipeForm.open());
+    const field = page.locator('.picker input[type=text]:visible, .picker input:not([type]):visible').first();
+    await field.fill('Half a recipe');
+    let left = false;
+    const nav = () => { left = true; };
+    page.on('framenavigated', nav);
+    await page.evaluate(() => navigator.serviceWorker.dispatchEvent(new Event('controllerchange')));
+    await page.waitForTimeout(1500);
+    ok('sw-reload: an update does not reload over a half-typed recipe',
+      left === false && (await field.inputValue()) === 'Half a recipe');
+    page.off('framenavigated', nav);
+    await Promise.all([page.waitForNavigation({ timeout: 6000 }).then(() => { left = true; }).catch(() => {}),
+      (page.once('dialog', (d) => d.accept()), page.locator('.rf-cancel').click())]);
+    await page.waitForLoadState('networkidle');
+    ok('sw-reload: and applies once the form is closed', left === true);
+  } else {
+    console.log('SKIP sw-reload form test — SW not controlling');
+  }
+
   // ── SW update reload deferred while Cooking Mode is active (A3) ────────
   // A deploy landing mid-cook used to reload the page out from under the
   // cook — wake lock released, voice control stopped, dropped back on
@@ -638,14 +661,17 @@ const ok = (n, c) => { console.log((c ? 'PASS ' : 'FAIL ') + n); if (!c) fails++
     const dctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
     const dp = await dctx.newPage();
     await dp.goto(B + '/index.html', { waitUntil: 'networkidle' });
-    const use = dp.getByRole('button', { name: 'Use this week' });
+    // Today to Sunday, or on a weekend all of next week (owner decision
+    // 2026-12-25). Fixed dates are test-mc-rehearsal.js's job.
+    const dow = (new Date().getDay() + 6) % 7, wantN = dow >= 5 ? 7 : 7 - dow;
+    const use = dp.getByRole('button', { name: /^Use (this|for next) week$/ });
     if (!(await use.count())) {
       ok('one-tap draft: the "Use this week" card shows on a fresh phone', false);
     } else {
       await use.click();
       await dp.waitForTimeout(400);
       const meals = await dp.evaluate(() => (JSON.parse(localStorage.getItem('mc-cookbook:mealplan') || '{}').meals || []));
-      ok('one-tap draft: fills 7 meals, not 21 (got ' + meals.length + ')', meals.length === 7);
+      ok('one-tap draft: fills ' + wantN + ' dinners, the days still ahead (got ' + meals.length + ')', meals.length === wantN);
       ok('one-tap draft: every drafted meal is a dinner', meals.length > 0 && meals.every(m => m.slot === 'Dinner'));
       ok('one-tap draft: one dinner per day', new Set(meals.map(m => m.day)).size === meals.length);
     }
@@ -715,7 +741,7 @@ const ok = (n, c) => { console.log((c ? 'PASS ' : 'FAIL ') + n); if (!c) fails++
     const kt = await gp.locator('.kitchen-card').innerText().catch(() => '');
     ok('kitchen: counts the cook and the refuelled training day, got "' + kt.replace(/\s+/g, ' ') + '"',
       /1\s*COOKED · 30 DAYS/i.test(kt) && /1\/1\s*TRAINING DAYS REFUELLED/i.test(kt));
-    ok('kitchen: says the numbers stay on the device', /nothing is sent anywhere/.test(kt));
+    ok('kitchen: says where the numbers live', /stays on this device, and in your account if you sign in/.test(kt));
     await gctx.close();
   }
 
@@ -734,7 +760,7 @@ const ok = (n, c) => { console.log((c ? 'PASS ' : 'FAIL ') + n); if (!c) fails++
     ok('home: planning shows once — the draft IS the This Week card',
       (await hp.locator('#screen-home .home-hero .autodraft-card').count()) === 1 &&
       (await hp.locator('#screen-home > .autodraft-card').count()) === 0 &&
-      (await hp.getByRole('button', { name: 'Use this week' }).count()) === 1);
+      (await hp.getByRole('button', { name: /^Use (this|for next) week$/ }).count()) === 1);
     ok('home: the draft still offers a way to plan by hand',
       (await hp.locator('.autodraft-card a', { hasText: 'Plan it myself' }).count()) === 1);
     ok('home: the header states the training-fuel purpose',

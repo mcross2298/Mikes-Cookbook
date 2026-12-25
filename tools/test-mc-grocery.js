@@ -27,6 +27,13 @@ const ROOT = path.resolve(__dirname, '..');
 let pass = 0, fail = 0;
 function ok(name, cond) { if (cond) { pass++; } else { fail++; console.error('::error::' + name); } }
 function eq(name, a, b) { ok(name + ' (got ' + JSON.stringify(a) + ', want ' + JSON.stringify(b) + ')', a === b); }
+// Value stream audit, December 2026: the list for one made-up week.
+function listFor(lists) {
+  const by = {}, plan = lists.map((l, i) => { by['v' + i] = { recipe_id: 'v' + i, ingredients_by_serving: { serving_2: l } }; return { uid: 'v' + i, id: 'v' + i, serving: 2 }; });
+  const a = loadApp();
+  a.MCGrocery.configure({ recipeById: (id) => by[id], planMeals: () => plan });
+  return a.MCGrocery.buildGrocery().reduce((o, s) => { s.rows.forEach((r) => { o[r.item] = r.qty; }); return o; }, {});
+}
 function approx(name, a, b, tol) {
   tol = tol == null ? 1e-6 : tol;
   ok(name + ' (got ' + a + ', want ~' + b + ')', typeof a === 'number' && Math.abs(a - b) < tol);
@@ -320,6 +327,15 @@ function findRow(item) {
   ok('C-ENG-006c. a fractional macro-fit serving (1.18) still lists it', !!at118);
   approx('C-ENG-006d. an authored tier is used as written (4 tbsp = 12 tsp)', at4 && at4.need && at4.need.qty, 12);
   G.configure({ recipeById: function (id) { return RECIPES[id] || null; }, planMeals: function () { return PLAN; } });
+}
+
+{
+  const ing = (item, quantity, unit) => ({ item, quantity, unit, category: 'Pantry' });
+  eq('two recipes that each use a packet need two', listFor([[ing('Taco seasoning', '1', 'packet')], [ing('Taco seasoning', '1', 'packet')]])['Taco seasoning'], '2 packets');
+  eq('spoonfuls still mean one packet', listFor([[ing('Italian seasoning', '2', 'tsp')], [ing('Italian seasoning', '1', 'tbsp')]])['Italian seasoning'], '1 packet');
+  eq('a range buys its high end and adds up', listFor([[ing('Rice', '1-2', 'cups')], [ing('Rice', '1', 'cup')]]).Rice, '3 cups');
+  eq('"1/4 cup + 1 tbsp" adds up', listFor([[ing('Honey', '1/4 cup + 1 tbsp', '')], [ing('Honey', '3', 'tbsp')]]).Honey, '1/2 cup');
+  eq('words are still listed as words', listFor([[ing('Parsley', '4-inch', 'section')]]).Parsley, '4-inch section');
 }
 
 console.log(`test-mc-grocery: ${pass} passed, ${fail} failed`);

@@ -272,6 +272,9 @@
         if (!window.confirm(summarize(payload, localStorage))) { resolve({ ok: false, cancelled: true }); return; }
         try { exportJSON(); } catch (e) {}
         var res = restorePayload(payload, localStorage);
+        // What the account last held (mc-sync.js) says nothing about a restored
+        // file; compared with it, whatever an old backup lacks reads as removed.
+        if (res.ok) { try { localStorage.removeItem('mc-cookbook-sync-base'); } catch (e) { console.warn(e); } }
         if (!res.ok) { reject(new Error(res.message)); return; }
         // Re-audit gap #04: an OLD backup (made before mc-photos.js shipped)
         // reintroduces raw base64 into mc-cookbook:photos / :cooked[].photo,

@@ -2339,6 +2339,7 @@ body.cooking .home-fab { display: none; } /* hide the Home anchor while cooking 
 
 /* ── Macro Smart Generator: mode toggle + per-day fit readout ─────────── */
 .smw-mode-bar { padding: 0 20px 10px; }
+.smw-when { margin: 0; padding: 0 20px 10px; font-size: 14px; color: var(--on-dark-dim); }
 .smw-macro-fit {
   display: inline-block; margin: -4px 0 8px; padding: 3px 9px; border-radius: 999px;
   background: rgba(var(--accent-rgb), 0.12); color: var(--accent);

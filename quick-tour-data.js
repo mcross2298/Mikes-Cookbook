@@ -34,15 +34,15 @@
       narration:"Start at Home. Up top, Today — what you're eating today and, if dinner isn't planned yet, one pick for tonight. Then the This Week card — your meal planner. Below, the modules: Browse, Mike's Favorites, your saved Favorites, Add Recipe, and this Quick Tour. Tap any module to drill in; the “‹ Home” arrow in the corner brings you straight back. The Macro Tracker isn't one of those modules — it's the second button in the bar along the bottom, so it's one tap away from wherever you are. You can't get lost.",
       steps:[
         {tx:"<b>Top — Today:</b> today's meals with Cook and Log, and when no dinner is planned, one pick for tonight sized to the protein you still need."},
-        {tx:"<b>This Week:</b> your weekly meal planner and combined grocery list. With an empty week it offers a drafted week of dinners — <span class='tap'>Use this week</span>, or <span class='tap'>Plan it myself</span>."},
+        {tx:"<b>This Week:</b> your weekly meal planner and combined grocery list. With an empty week it offers dinners for the days still ahead — <span class='tap'>Use this week</span>, or <span class='tap'>Plan it myself</span>. On a Saturday or Sunday the draft is for next week."},
         {tx:"<b>Modules:</b> Browse · Mike's Favorites · Favorites · Add Recipe · Quick Tour."},
         {tx:"<b>📊 Tracker</b> lives in the bottom bar next to Cookbook — not in the module list — so it's reachable from any screen."},
         {tx:"Every spoke has a <span class='tap'>‹ Home</span> arrow — one tap back to the hub."},
         {tx:"<b>🏋️ Workout app:</b> the icon next to search opens 4 Weeks to Open — one sign-in works in both."},
-        {tx:"<b>Tonight / Refuel tonight:</b> any day with no dinner planned, the Today card picks one dinner sized to the protein you still need — it says <i>Refuel tonight</i> when your workout log shows a session today. Tap <span class='tap'>Add to tonight</span>, or <span class='tap'>Show another</span>."},
-        {tx:"<b>Your Kitchen:</b> your own numbers — meals cooked in the last 30 days, recipes made, and how many training days you also cooked. Counted on this device only; nothing is sent anywhere."}
+        {tx:"<b>Tonight / Refuel tonight:</b> any day with no dinner planned, the Today card picks one dinner sized to the protein still open after what you've logged and what you've planned — it says <i>Refuel tonight</i> when your workout log shows a session today. Tap <span class='tap'>Add to tonight</span>, or <span class='tap'>Show another</span>."},
+        {tx:"<b>Your Kitchen:</b> your own numbers — meals cooked in the last 30 days, recipes made, and how many training days you also cooked. Counted from your own log, which stays on this device and in your account if you sign in."}
       ],
-      tip:"On the recipe and collection pages, a floating <b>🏠 Home</b> button does the same job. Every Sunday and Monday, a <b>Past 7 Days</b> card sums up your week — active days, meals cooked, tracker goal days, how many of your planned meals actually got cooked, and, signed in with the workout app linked, how many workouts you finished that week too — right on Home, dismissible per week. Trained today (or mid-streak), the <b>Today</b> card also picks up a real status badge — “🏋️ Trained today” or a streak count — pulled straight from your workout log, even on a day with no meals planned yet. Got two or more dishes planned for today with real prep/cook times? A <b>⏱ Time it together</b> button appears on the Today card — pick when you want everything ready, and it works backward from each dish's own timing to tell you exactly when to start each one so they land together, not staggered."
+      tip:"On the recipe and collection pages, a floating <b>🏠 Home</b> button does the same job. Every Sunday and Monday, a <b>Your week</b> card sums up the same Monday to Sunday — active days, meals cooked, tracker goal days, how many of your planned meals actually got cooked, and, signed in with the workout app linked, how many workouts you finished that week too — right on Home, dismissible per week. Trained today (or mid-streak), the <b>Today</b> card also picks up a real status badge — “🏋️ Trained today” or a streak count — pulled straight from your workout log, even on a day with no meals planned yet. Got two or more dishes planned for today with real prep/cook times? A <b>⏱ Time it together</b> button appears on the Today card — pick when you want everything ready, and it works backward from each dish's own timing to tell you exactly when to start each one so they land together, not staggered."
     },
     {
       eyebrow:'Module 2 · Find a dish',
@@ -108,8 +108,10 @@
         {tx:"<b>Add meals</b> from your recipes to build the week's plan. Set real goals in the Macro Tracker and a recipe that fits them shows a <span class='tap'>🎯 fit your goal · N×</span> chip — tap it to add that recipe already scaled toward your macro target, right alongside the normal add."},
         {tx:"Open the <b>combined grocery list</b> — every recipe merged into one, by aisle, with a small dot under any estimated quantity you can tap to see how it was worked out."},
         {tx:"Tap <span class='tap'>🧂</span> on any item to mark it a pantry staple — it drops off the buy list. Tap <span class='tap'>📏</span> to record <b>how much you have</b>; if it's less than a recipe needs, the item comes back on the list showing exactly how much more to buy."},
-        {tx:"Check items off as you shop; the plan remembers what's done."}
+        {tx:"Check items off as you shop; the plan remembers what's done."},
+        {tx:"Cooked it? <b>Log</b> on Home, a tick in the planner, or <b>🍳 Cooked it</b> on the recipe all do the same job for a meal planned today: the plan, your cook log and the tracker, once."}
       ],
+      tip:"Each plan belongs to one week, Monday to Sunday. On Monday last week's plan moves to <b>Past weeks</b> by itself, with what you cooked, and Home offers a new one. Tap <b>Reuse</b> there to bring any week back. Planning on a Saturday or Sunday with nothing on this week's plan? It's for <b>next week</b>.",
       cta:{ico:'🗓️',label:'Try it now',name:'Open the weekly planner',href:'index.html#planner'}
     },
     {
@@ -122,7 +124,7 @@
         {tx:"Open <b>This Week</b>, then tap <span class='tap'>✨ Plan my week</span>."},
         {tx:"Pick a bias: <b>Balanced</b>, <b>Macro</b> or <b>Time</b> — the grid rebuilds as you switch."},
         {tx:"For <b>Time</b>, set each day to <b>Quick</b>, <b>Standard</b> or <b>No rush</b>, then tap <span class='tap'>Generate my week →</span>. Your day assignments are remembered."},
-        {tx:"Fine-tune with <span class='tap'>↻</span> on any slot, then tap <span class='tap'>＋ Set Weekly Meal Plan</span> to commit."}
+        {tx:"Fine-tune with <span class='tap'>↻</span> on any slot, then tap <span class='tap'>＋ Set Weekly Meal Plan</span> to commit. Midweek it plans today through Sunday, and dinners you've already logged stay."}
       ],
       tip:"Balanced deprioritizes anything you cooked in the last week, so the week complements what you've already eaten instead of repeating it. Signed in with the workout app linked, it also learns your real training days from your logged workout history and leans higher-protein on those, lighter on the rest — no schedule to set up, it just picks up the pattern."
     },
@@ -177,7 +179,7 @@
       title:"Install & cook offline",
       tagline:"Mike's Cookbook is a PWA — add it to your home screen and it works at the counter with zero signal.",
       scene:{glyph:'📲',caption:'Add to Home Screen → full-screen → works offline',glow:'rgba(200,122,83,0.16)'},
-      narration:"Last thing. This app installs. From your browser's Share menu, tap Add to Home Screen — it launches full-screen like a native app, and once cached it runs offline. Flaky kitchen Wi-Fi won't stop you: your recipes, scaling, grocery lists and macros keep working. When there's an update, it installs itself: a brief “Updating…” note, then the page reloads onto the new version, never in the middle of Cooking Mode.",
+      narration:"Last thing. This app installs. From your browser's Share menu, tap Add to Home Screen — it launches full-screen like a native app, and once cached it runs offline. Flaky kitchen Wi-Fi won't stop you: your recipes, scaling, grocery lists and macros keep working. When there's an update, it installs itself: a brief “Updating…” note, then the page reloads onto the new version, never in the middle of Cooking Mode or a recipe you're still typing.",
       steps:[
         {tx:"Open your browser's <b>Share</b> menu and tap <span class='tap'>Add to Home Screen</span>."},
         {tx:"Launch from the icon — it opens <b>full-screen, no browser bar</b>."},

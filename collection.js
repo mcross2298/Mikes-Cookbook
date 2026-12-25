@@ -74,38 +74,10 @@
   function toggleFav(id) { return MCFav.toggle(id); }
 
   /* ── This Week planner (shared store with cookbook-home.js) ────────
-     collection.html doesn't load cookbook-home.js, so this mirrors just
-     enough of its addMeal() shape to add a recipe unscheduled — the
-     planner's own "Add a meal" flow still owns day/slot assignment. */
-  var PLAN_KEY = "mc-cookbook:mealplan";
-  function addToPlan(r) {
-    var p;
-    try { p = JSON.parse(localStorage.getItem(PLAN_KEY) || "null"); } catch (e) { p = null; }
-    if (!p || !Array.isArray(p.meals)) p = { meals: [] };
-    var serving = (r.scaling_options && r.scaling_options[0]) || r.native_serving || 2;
-    var meal = {
-      uid: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
-      id: r.recipe_id, serving: serving, day: null, slot: null,
-      completed: false, completedAt: null
-    };
-    p.meals.push(meal);
-    try {
-      localStorage.setItem(PLAN_KEY, JSON.stringify(p));
-    } catch (e) {
-      // mc-cards.js's shared plan button treats a falsy return as "the write
-      // failed, don't show Added ✓" — matches cookbook.js's addToPlan.
-      warnStorageFull();
-      return null;
-    }
-    return meal;
-  }
-  function removeFromPlan(uid) {
-    var p;
-    try { p = JSON.parse(localStorage.getItem(PLAN_KEY) || "null"); } catch (e) { p = null; }
-    if (!p || !Array.isArray(p.meals)) return;
-    p.meals = p.meals.filter(function (m) { return m.uid !== uid; });
-    try { localStorage.setItem(PLAN_KEY, JSON.stringify(p)); } catch (e) { warnStorageFull(); }
-  }
+     mc-plan.js adds the meal, unscheduled, for every page; the planner's
+     own "Add a meal" flow still owns day/slot assignment. */
+  function addToPlan(r) { return MCPlan.add(r); }
+  function removeFromPlan(uid) { MCPlan.remove(uid); }
 
   // Same toast look as cookbook.js's/cookbook-home.js's, with an optional
   // action button for "Undo".
@@ -404,6 +376,7 @@
     // A full quota shouldn't silently swallow a heart or a timer (audit
     // VOC/VOA wave 7 — see warnStorageFull() above).
     MCFav.onWriteFail = warnStorageFull;
+    MCPlan.onWriteFail = warnStorageFull;
     if (window.MCSetLog) MCSetLog.onWriteFail = warnStorageFull;
     MCTimers.onWriteFail = warnStorageFull;
     if (window.MCPhotos) MCPhotos.onWriteFail = warnStorageFull;

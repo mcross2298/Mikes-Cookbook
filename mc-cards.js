@@ -574,7 +574,7 @@
       planBtn.classList.add("added");
       planBtn.textContent = "✓";
       pop(planBtn);
-      H.toast("Added “" + r.title + "” to This Week", "Undo", function () {
+      H.toast("Added “" + r.title + "” to " + (window.MCPlan ? MCPlan.planName() : "This Week"), "Undo", function () {
         if (meal && meal.uid) H.removeFromPlan(meal.uid);
       });
       clearTimeout(planBtnTimer);

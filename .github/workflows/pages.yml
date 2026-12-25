@@ -69,6 +69,8 @@ jobs:
       # moved after push(), and a reconcile that rewrites an unchanged store.
       - name: Set-store removal propagation (mc-setlog.js + reconcileSetStores)
         run: node tools/test-mc-setlog.js
+      - name: Week and calendar rules in four time zones (mc-plan.js — value stream audit)
+        run: node tools/test-mc-plan.js
       - name: Kitchen timer store test (mc-timers.js — CI initiative 1)
         run: node tools/test-mc-timers.js
       - name: Kitchen timer alerts (mc-timer-push.js, its Edge Function, sw.js push)
@@ -177,6 +179,9 @@ jobs:
           python3 -m http.server 8765 &
           sleep 1
           node tools/smoke-test.js
+          # Value stream audit: a made-up cook's weeks on real pages, with a
+          # stand-in cloud, fixed December dates and two phones.
+          node tools/test-mc-rehearsal.js http://localhost:8765
           # #171: the deploy job minifies what it publishes, so the same smoke
           # test runs once more against a minified copy of this tree. The code
           # that deploys is code a gate drove. terser lives in a scratch prefix
