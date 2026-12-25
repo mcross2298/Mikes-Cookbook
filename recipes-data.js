@@ -4708,7 +4708,7 @@ const RECIPES = [
         { item: "Smoked paprika", prep: "for the chicken", quantity: "1/2", unit: "tsp", category: "Pantry" },
         { item: "Cooking oil spray", prep: "for the pan", quantity: "", unit: "", category: "Pantry" },
         { item: "Garlic", prep: "minced", quantity: "2-3", unit: "cloves", category: "Produce" },
-        { item: "Lemon juice", prep: "a squeeze", quantity: "", unit: "", category: "Produce" },
+        { item: "Lemon juice", prep: "a squeeze", quantity: "", unit: "", category: "Pantry" },
         { item: "Mozzarella or cheddar cheese", prep: "shredded, light", quantity: "6", unit: "tbsp", category: "Dairy" },
         { item: "Dried parsley", prep: "optional topping", quantity: "", unit: "", category: "Pantry" },
         { item: "Light evaporated milk", prep: "", quantity: "2/3", unit: "cup", category: "Dairy" },
@@ -4732,7 +4732,7 @@ const RECIPES = [
         { item: "Smoked paprika", prep: "for the chicken", quantity: "1", unit: "tsp", category: "Pantry" },
         { item: "Cooking oil spray", prep: "for the pan", quantity: "", unit: "", category: "Pantry" },
         { item: "Garlic", prep: "minced", quantity: "5", unit: "cloves", category: "Produce" },
-        { item: "Lemon juice", prep: "a squeeze", quantity: "", unit: "", category: "Produce" },
+        { item: "Lemon juice", prep: "a squeeze", quantity: "", unit: "", category: "Pantry" },
         { item: "Mozzarella or cheddar cheese", prep: "shredded, light", quantity: "3/4", unit: "cup", category: "Dairy" },
         { item: "Dried parsley", prep: "optional topping", quantity: "", unit: "", category: "Pantry" },
         { item: "Light evaporated milk", prep: "", quantity: "1 2/3", unit: "cups", category: "Dairy" },
@@ -4822,7 +4822,7 @@ const RECIPES = [
         { item: "Light mayonnaise", prep: "for the sauce", quantity: "2 1/2", unit: "tbsp", category: "Pantry" },
         { item: "Buffalo hot sauce", prep: "for the sauce", quantity: "1/4", unit: "cup", category: "Pantry" },
         { item: "Honey", prep: "for the sauce", quantity: "1/2", unit: "tbsp", category: "Pantry" },
-        { item: "Lemon juice", prep: "", quantity: "1/8", unit: "lemon", category: "Produce" },
+        { item: "Lemon juice", prep: "", quantity: "1/8", unit: "lemon", category: "Pantry" },
         { item: "Garlic powder", prep: "for the sauce", quantity: "1/2", unit: "tsp", category: "Pantry" },
         { item: "Smoked paprika", prep: "for the sauce", quantity: "1/2", unit: "tsp", category: "Pantry" },
         { item: "Black pepper", prep: "for the sauce", quantity: "1/2", unit: "tsp", category: "Pantry" },
@@ -4850,7 +4850,7 @@ const RECIPES = [
         { item: "Light mayonnaise", prep: "for the sauce", quantity: "1/3", unit: "cup", category: "Pantry" },
         { item: "Buffalo hot sauce", prep: "for the sauce", quantity: "1/2", unit: "cup", category: "Pantry" },
         { item: "Honey", prep: "for the sauce", quantity: "1", unit: "tbsp", category: "Pantry" },
-        { item: "Lemon juice", prep: "", quantity: "1/4", unit: "lemon", category: "Produce" },
+        { item: "Lemon juice", prep: "", quantity: "1/4", unit: "lemon", category: "Pantry" },
         { item: "Garlic powder", prep: "for the sauce", quantity: "1", unit: "tsp", category: "Pantry" },
         { item: "Smoked paprika", prep: "for the sauce", quantity: "1", unit: "tsp", category: "Pantry" },
         { item: "Black pepper", prep: "for the sauce", quantity: "1", unit: "tsp", category: "Pantry" },
@@ -7364,7 +7364,7 @@ const RECIPES = [
         { item: "Parmesan cheese", prep: "freshly grated", quantity: "3", unit: "tbsp", category: "Dairy" },
         { item: "Pasta water", prep: "reserved", quantity: "50-100", unit: "ml", category: "Pantry" },
         { item: "Lemon zest", prep: "for the sauce", quantity: "1/2", unit: "lemon", category: "Produce" },
-        { item: "Lemon juice", prep: "", quantity: "1-2", unit: "tsp", category: "Produce" },
+        { item: "Lemon juice", prep: "", quantity: "1-2", unit: "tsp", category: "Pantry" },
         { item: "Salt, black pepper & chili flakes", prep: "to taste", quantity: "", unit: "", category: "Pantry" },
         { item: "Fresh parsley", prep: "for garnish", quantity: "", unit: "", category: "Produce" }
       ]
@@ -8006,7 +8006,7 @@ const RECIPES = [
         { item: "Tomatoes", prep: "chopped into small chunks", quantity: "8", unit: "", category: "Produce" },
         { item: "Red onion", prep: "finely chopped", quantity: "1/4", unit: "", category: "Produce" },
         { item: "Lime", prep: "squeezed, for the tomatoes", quantity: "1", unit: "", category: "Produce" },
-        { item: "Guacamole", prep: "prepared", quantity: "4", unit: "tbsp", category: "Pantry" },
+        { item: "Guacamole", prep: "prepared", quantity: "4", unit: "tbsp", category: "Produce" },
         { item: "Light crème fraîche", prep: "", quantity: "4", unit: "tbsp", category: "Dairy" },
         { item: "Honey", prep: "for drizzling", quantity: "", unit: "", category: "Pantry" },
         { item: "Chili flakes", prep: "to finish", quantity: "", unit: "", category: "Pantry" },
@@ -8486,7 +8486,7 @@ const RECIPES = [
         { item: "Red bell pepper", prep: "diced", quantity: "1", unit: "", category: "Produce" },
         { item: "Broccoli florets", prep: "", quantity: "1", unit: "cup", category: "Produce" },
         { item: "Garlic", prep: "minced", quantity: "1", unit: "tbsp", category: "Produce" },
-        { item: "Ginger", prep: "", quantity: "1", unit: "tsp", category: "Pantry" },
+        { item: "Ginger", prep: "", quantity: "1", unit: "tsp", category: "Produce" },
         { item: "Low sodium soy sauce", prep: "", quantity: "1", unit: "tbsp", category: "Pantry" },
         { item: "Reduced fat mozzarella cheese", prep: "", quantity: "1", unit: "cup", category: "Dairy" },
         { item: "Green onions", prep: "for garnish", quantity: "", unit: "", category: "Produce" }
@@ -8734,7 +8734,7 @@ const RECIPES = [
         { item: "Parmesan cheese", prep: "grated", quantity: "2", unit: "tbsp", category: "Dairy" },
         { item: "Green onion", prep: "finely chopped", quantity: "2", unit: "tbsp", category: "Produce" },
         { item: "Cajun seasoning", prep: "for the crab stuffing", quantity: "1", unit: "tsp", category: "Pantry" },
-        { item: "Lemon juice", prep: "", quantity: "1", unit: "tsp", category: "Produce" },
+        { item: "Lemon juice", prep: "", quantity: "1", unit: "tsp", category: "Pantry" },
         { item: "Broccolini", prep: "", quantity: "1", unit: "lb", category: "Produce" },
         { item: "Olive oil", prep: "for the broccolini", quantity: "1", unit: "tbsp", category: "Pantry" },
         { item: "Salt", prep: "for the broccolini", quantity: "1/2", unit: "tsp", category: "Pantry" },
@@ -8823,7 +8823,7 @@ const RECIPES = [
         { item: "Chicken broth", prep: "low-sodium", quantity: "3", unit: "cups", category: "Pantry" },
         { item: "Nonfat Greek yogurt", prep: "or light cream", quantity: "1/2", unit: "cup", category: "Dairy" },
         { item: "Lemon zest", prep: "", quantity: "1", unit: "lemon", category: "Produce" },
-        { item: "Lemon juice", prep: "", quantity: "1", unit: "large lemon", category: "Produce" },
+        { item: "Lemon juice", prep: "", quantity: "1", unit: "large lemon", category: "Pantry" },
         { item: "Fresh spinach", prep: "", quantity: "3", unit: "cups", category: "Produce" },
         { item: "Parmesan cheese", prep: "grated", quantity: "1/4", unit: "cup", category: "Dairy" }
       ]
@@ -9077,7 +9077,7 @@ const RECIPES = [
         { item: "Taco seasoning", prep: "", quantity: "1", unit: "tbsp", category: "Pantry" },
         { item: "Olive oil", prep: "", quantity: "1", unit: "tbsp", category: "Pantry" },
         { item: "Greek yogurt", prep: "", quantity: "1/4", unit: "cup", category: "Dairy" },
-        { item: "Lime juice", prep: "", quantity: "1", unit: "tbsp", category: "Produce" },
+        { item: "Lime juice", prep: "", quantity: "1", unit: "tbsp", category: "Pantry" },
         { item: "Fresh cilantro", prep: "chopped", quantity: "1", unit: "tbsp", category: "Produce" },
         { item: "Salt and black pepper", prep: "to taste", quantity: "", unit: "", category: "Pantry" },
         { item: "Black beans", prep: "optional blood-sugar-boost add-in", quantity: "1/2", unit: "cup", category: "Pantry" },
@@ -9206,7 +9206,7 @@ const RECIPES = [
         { item: "Black beans", prep: "", quantity: "50", unit: "g", category: "Pantry" },
         { item: "Non-fat Greek yogurt", prep: "", quantity: "30", unit: "g", category: "Dairy" },
         { item: "Taco seasoning", prep: "", quantity: "", unit: "", category: "Pantry" },
-        { item: "Lime juice", prep: "", quantity: "", unit: "", category: "Produce" }
+        { item: "Lime juice", prep: "", quantity: "", unit: "", category: "Pantry" }
       ]
     },
 
@@ -9543,7 +9543,7 @@ const RECIPES = [
         { item: "Avocado", prep: "diced", quantity: "1/2", unit: "", category: "Produce" },
         { item: "Greek yogurt", prep: "", quantity: "2", unit: "tbsp", category: "Dairy" },
         { item: "Fresh cilantro", prep: "", quantity: "1", unit: "tbsp", category: "Produce" },
-        { item: "Lime juice", prep: "", quantity: "1", unit: "tsp", category: "Produce" },
+        { item: "Lime juice", prep: "", quantity: "1", unit: "tsp", category: "Pantry" },
         { item: "Green onion", prep: "sliced", quantity: "1", unit: "", category: "Produce" },
         { item: "Salt and pepper", prep: "", quantity: "", unit: "", category: "Pantry" }
       ]
@@ -10225,7 +10225,7 @@ const RECIPES = [
         { item: "Mayonnaise", prep: "", quantity: "2", unit: "tbsp", category: "Pantry" },
         { item: "Chipotle peppers in adobo", prep: "minced", quantity: "1-2", unit: "peppers", category: "Pantry" },
         { item: "Adobo sauce", prep: "", quantity: "1", unit: "tbsp", category: "Pantry" },
-        { item: "Lime juice", prep: "", quantity: "1", unit: "tbsp", category: "Produce" },
+        { item: "Lime juice", prep: "", quantity: "1", unit: "tbsp", category: "Pantry" },
         { item: "Garlic powder", prep: "", quantity: "1/2", unit: "tsp", category: "Pantry" },
         { item: "Salt", prep: "", quantity: "1/4", unit: "tsp", category: "Pantry" }
       ]
@@ -10596,7 +10596,7 @@ const RECIPES = [
         { item: "Paprika", prep: "", quantity: "1/4", unit: "tsp", category: "Pantry" },
         { item: "Salt and black pepper", prep: "to taste", quantity: "", unit: "", category: "Pantry" },
         { item: "Olive oil", prep: "", quantity: "2", unit: "tbsp", category: "Pantry" },
-        { item: "Butter", prep: "", quantity: "1", unit: "tbsp", category: "Pantry" },
+        { item: "Butter", prep: "", quantity: "1", unit: "tbsp", category: "Dairy" },
         { item: "Olive oil", prep: "", quantity: "1", unit: "tbsp", category: "Pantry" },
         { item: "Garlic", prep: "minced", quantity: "3", unit: "cloves", category: "Produce" },
         { item: "Heavy cream", prep: "", quantity: "1", unit: "cup", category: "Dairy" },
@@ -10692,7 +10692,7 @@ const RECIPES = [
         { item: "Black pepper", prep: "", quantity: "1/2", unit: "tsp", category: "Pantry" },
         { item: "Garlic powder", prep: "", quantity: "1/2", unit: "tsp", category: "Pantry" },
         { item: "Smoked paprika", prep: "", quantity: "1/2", unit: "tsp", category: "Pantry" },
-        { item: "Unsalted butter", prep: "", quantity: "1", unit: "tbsp", category: "Pantry" },
+        { item: "Unsalted butter", prep: "", quantity: "1", unit: "tbsp", category: "Dairy" },
         { item: "Asparagus", prep: "trimmed", quantity: "1", unit: "bunch (about 14 oz)", category: "Produce" },
         { item: "Olive oil", prep: "", quantity: "1", unit: "tbsp", category: "Pantry" },
         { item: "Salt", prep: "", quantity: "1/2", unit: "tsp", category: "Pantry" },
@@ -10769,10 +10769,10 @@ const RECIPES = [
         { item: "Cooking spray or oil", prep: "for air frying/pan frying", quantity: "", unit: "", category: "Pantry" },
         { item: "Honey", prep: "", quantity: "3", unit: "tbsp", category: "Pantry" },
         { item: "Hot sauce", prep: "e.g. Frank's RedHot or sriracha", quantity: "2", unit: "tbsp", category: "Pantry" },
-        { item: "Butter", prep: "melted", quantity: "1", unit: "tbsp", category: "Pantry" },
+        { item: "Butter", prep: "melted", quantity: "1", unit: "tbsp", category: "Dairy" },
         { item: "Garlic powder", prep: "", quantity: "1 1/2", unit: "tsp", category: "Pantry" },
         { item: "Elbow macaroni", prep: "", quantity: "250", unit: "g", category: "Pantry" },
-        { item: "Unsalted butter", prep: "", quantity: "2", unit: "tbsp", category: "Pantry" },
+        { item: "Unsalted butter", prep: "", quantity: "2", unit: "tbsp", category: "Dairy" },
         { item: "All-purpose flour", prep: "", quantity: "2", unit: "tbsp", category: "Pantry" },
         { item: "Milk", prep: "", quantity: "2", unit: "cups", category: "Dairy" },
         { item: "Half and half", prep: "", quantity: "1", unit: "cup", category: "Dairy" },
@@ -11147,7 +11147,7 @@ const RECIPES = [
         { item: "Butter", prep: "", quantity: "40", unit: "g", category: "Dairy" },
         { item: "Garlic", prep: "minced", quantity: "4", unit: "cloves", category: "Produce" },
         { item: "Lemon zest", prep: "", quantity: "1", unit: "tsp", category: "Produce" },
-        { item: "Lemon juice", prep: "", quantity: "2", unit: "tbsp", category: "Produce" },
+        { item: "Lemon juice", prep: "", quantity: "2", unit: "tbsp", category: "Pantry" },
         { item: "Orzo", prep: "dry", quantity: "320", unit: "g", category: "Pantry" },
         { item: "Chicken stock", prep: "", quantity: "600", unit: "ml", category: "Pantry" },
         { item: "Double cream", prep: "", quantity: "200", unit: "ml", category: "Dairy" },
@@ -13011,7 +13011,7 @@ const RECIPES = [
     ingredients_by_serving: {
       serving_2: [
         { item: "Penne pasta", prep: "", quantity: "6", unit: "oz", category: "Pantry" },
-        { item: "Roasted red peppers", prep: "jarred", quantity: "2", unit: "whole", category: "Pantry" },
+        { item: "Roasted red peppers", prep: "jarred", quantity: "2", unit: "whole", category: "Produce" },
         { item: "Olive oil", prep: "", quantity: "1", unit: "tbsp", category: "Pantry" },
         { item: "Garlic cloves", prep: "minced", quantity: "2", unit: "", category: "Produce" },
         { item: "Heavy cream", prep: "", quantity: "1/2", unit: "cup", category: "Dairy" },
@@ -13020,7 +13020,7 @@ const RECIPES = [
       ],
       serving_4: [
         { item: "Penne pasta", prep: "", quantity: "12", unit: "oz", category: "Pantry" },
-        { item: "Roasted red peppers", prep: "jarred", quantity: "4", unit: "whole", category: "Pantry" },
+        { item: "Roasted red peppers", prep: "jarred", quantity: "4", unit: "whole", category: "Produce" },
         { item: "Olive oil", prep: "", quantity: "2", unit: "tbsp", category: "Pantry" },
         { item: "Garlic cloves", prep: "minced", quantity: "4", unit: "", category: "Produce" },
         { item: "Heavy cream", prep: "", quantity: "1", unit: "cup", category: "Dairy" },
@@ -16657,7 +16657,7 @@ const RECIPES = [
         { item: "Hummus", prep: "", quantity: "4", unit: "tbsp", category: "Pantry" },
         { item: "Plain non-fat Greek yogurt", prep: "for the dressing", quantity: "4", unit: "tbsp", category: "Dairy" },
         { item: "Fresh dill", prep: "for the dressing, to taste", quantity: "", unit: "", category: "Produce" },
-        { item: "Lemon juice", prep: "for the dressing", quantity: "2", unit: "tbsp", category: "Produce" },
+        { item: "Lemon juice", prep: "for the dressing", quantity: "2", unit: "tbsp", category: "Pantry" },
         { item: "Garlic", prep: "for the dressing", quantity: "2", unit: "cloves", category: "Produce" },
         { item: "Salt and pepper", prep: "to taste", quantity: "", unit: "", category: "Pantry" }
       ],
@@ -16674,7 +16674,7 @@ const RECIPES = [
         { item: "Hummus", prep: "", quantity: "1/2", unit: "cup", category: "Pantry" },
         { item: "Plain non-fat Greek yogurt", prep: "for the dressing", quantity: "1/2", unit: "cup", category: "Dairy" },
         { item: "Fresh dill", prep: "for the dressing, to taste", quantity: "", unit: "", category: "Produce" },
-        { item: "Lemon juice", prep: "for the dressing", quantity: "1/4", unit: "cup", category: "Produce" },
+        { item: "Lemon juice", prep: "for the dressing", quantity: "1/4", unit: "cup", category: "Pantry" },
         { item: "Garlic", prep: "for the dressing", quantity: "4", unit: "cloves", category: "Produce" },
         { item: "Salt and pepper", prep: "to taste", quantity: "", unit: "", category: "Pantry" }
       ]
@@ -18391,7 +18391,7 @@ const RECIPES = [
         { item: "Fresh strawberries", prep: "diced", quantity: "100", unit: "g", category: "Produce" },
         { item: "70% dark chocolate", prep: "", quantity: "60", unit: "g", category: "Pantry" },
         { item: "Coconut oil", prep: "", quantity: "1/2", unit: "tsp", category: "Pantry" },
-        { item: "Freeze-dried strawberries", prep: "for topping", quantity: "", unit: "to taste", category: "Pantry" },
+        { item: "Freeze-dried strawberries", prep: "for topping", quantity: "", unit: "to taste", category: "Produce" },
         { item: "Pistachios", prep: "crushed, optional, for topping", quantity: "", unit: "to taste", category: "Pantry" }
       ]
     },
@@ -18619,7 +18619,7 @@ const RECIPES = [
       serving_1: [
         { item: "Greek yogurt", prep: "", quantity: "3/4", unit: "cup", category: "Dairy" },
         { item: "Light cream cheese", prep: "softened", quantity: "2", unit: "tbsp", category: "Dairy" },
-        { item: "Lemon juice", prep: "", quantity: "1", unit: "tbsp", category: "Produce" },
+        { item: "Lemon juice", prep: "", quantity: "1", unit: "tbsp", category: "Pantry" },
         { item: "Lemon zest", prep: "", quantity: "1/2", unit: "tsp", category: "Produce" },
         { item: "Graham cracker crumbs", prep: "", quantity: "1", unit: "tbsp", category: "Pantry" }
       ]
@@ -19866,7 +19866,7 @@ const RECIPES = [
         { item: "Fresh parsley", prep: "finely chopped", quantity: "1/4", unit: "cup", category: "Produce" },
         { item: "Fresh cilantro", prep: "finely chopped", quantity: "2", unit: "tbsp", category: "Produce" },
         { item: "Olive oil", prep: "", quantity: "2", unit: "tsp", category: "Pantry" },
-        { item: "Lime juice", prep: "", quantity: "2", unit: "tsp", category: "Produce" },
+        { item: "Lime juice", prep: "", quantity: "2", unit: "tsp", category: "Pantry" },
         { item: "Garlic", prep: "grated", quantity: "2", unit: "small cloves", category: "Produce" },
         { item: "Red chili flakes", prep: "a pinch", quantity: "", unit: "", category: "Pantry" },
         { item: "Garlic powder", prep: "a pinch", quantity: "", unit: "", category: "Pantry" },
@@ -19883,7 +19883,7 @@ const RECIPES = [
         { item: "Fresh parsley", prep: "finely chopped", quantity: "1/2", unit: "cup", category: "Produce" },
         { item: "Fresh cilantro", prep: "finely chopped", quantity: "1/4", unit: "cup", category: "Produce" },
         { item: "Olive oil", prep: "", quantity: "4", unit: "tsp", category: "Pantry" },
-        { item: "Lime juice", prep: "", quantity: "4", unit: "tsp", category: "Produce" },
+        { item: "Lime juice", prep: "", quantity: "4", unit: "tsp", category: "Pantry" },
         { item: "Garlic", prep: "grated", quantity: "4", unit: "small cloves", category: "Produce" },
         { item: "Red chili flakes", prep: "a pinch", quantity: "", unit: "", category: "Pantry" },
         { item: "Garlic powder", prep: "a pinch", quantity: "", unit: "", category: "Pantry" },
@@ -19972,7 +19972,7 @@ const RECIPES = [
         { item: "Greek yogurt", prep: "", quantity: "2", unit: "tbsp", category: "Dairy" },
         { item: "Light mayo", prep: "", quantity: "2", unit: "tsp", category: "Pantry" },
         { item: "Sriracha", prep: "", quantity: "2", unit: "tsp", category: "Pantry" },
-        { item: "Lime juice", prep: "", quantity: "2", unit: "tsp", category: "Produce" }
+        { item: "Lime juice", prep: "", quantity: "2", unit: "tsp", category: "Pantry" }
       ],
       serving_4: [
         { item: "Chicken breast", prep: "cut into strips", quantity: "1.25", unit: "lbs", category: "Meat" },
@@ -19992,7 +19992,7 @@ const RECIPES = [
         { item: "Greek yogurt", prep: "", quantity: "1/4", unit: "cup", category: "Dairy" },
         { item: "Light mayo", prep: "", quantity: "4", unit: "tsp", category: "Pantry" },
         { item: "Sriracha", prep: "", quantity: "4", unit: "tsp", category: "Pantry" },
-        { item: "Lime juice", prep: "", quantity: "4", unit: "tsp", category: "Produce" }
+        { item: "Lime juice", prep: "", quantity: "4", unit: "tsp", category: "Pantry" }
       ]
     },
 
@@ -20301,7 +20301,7 @@ const RECIPES = [
         { item: "Avocado", prep: "mashed", quantity: "1/4", unit: "", category: "Produce" },
         { item: "Lettuce", prep: "", quantity: "1/2", unit: "cup", category: "Produce" },
         { item: "Greek yogurt", prep: "", quantity: "2", unit: "tbsp", category: "Dairy" },
-        { item: "Salsa", prep: "", quantity: "1", unit: "tbsp", category: "Produce" }
+        { item: "Salsa", prep: "", quantity: "1", unit: "tbsp", category: "Pantry" }
       ]
     },
 
@@ -20532,7 +20532,7 @@ const RECIPES = [
         { item: "Salt and pepper", prep: "a pinch", quantity: "", unit: "", category: "Pantry" },
         { item: "Plain Greek yogurt", prep: "", quantity: "1/2", unit: "cup", category: "Dairy" },
         { item: "Mayonnaise", prep: "", quantity: "1", unit: "tbsp", category: "Pantry" },
-        { item: "Lime juice", prep: "", quantity: "1", unit: "tsp", category: "Produce" },
+        { item: "Lime juice", prep: "", quantity: "1", unit: "tsp", category: "Pantry" },
         { item: "Chipotle in adobo sauce", prep: "or chipotle powder to taste", quantity: "1", unit: "tsp", category: "Pantry" },
         { item: "Salt", prep: "a pinch", quantity: "", unit: "", category: "Pantry" },
         { item: "Lime wedges", prep: "to serve", quantity: "4", unit: "", category: "Produce" }
@@ -20744,7 +20744,7 @@ const RECIPES = [
         { item: "Red onion", prep: "thinly sliced", quantity: "1/2", unit: "small", category: "Produce" },
         { item: "Greek yogurt", prep: "", quantity: "1/2", unit: "cup", category: "Dairy" },
         { item: "Mayonnaise", prep: "", quantity: "1", unit: "tbsp", category: "Pantry" },
-        { item: "Lime juice", prep: "", quantity: "1", unit: "tbsp", category: "Produce" },
+        { item: "Lime juice", prep: "", quantity: "1", unit: "tbsp", category: "Pantry" },
         { item: "Honey", prep: "", quantity: "1", unit: "tsp", category: "Pantry" },
         { item: "Adobo sauce", prep: "from chipotle peppers in adobo", quantity: "1", unit: "tsp", category: "Pantry" },
         { item: "Salt and pepper", prep: "to taste", quantity: "", unit: "", category: "Pantry" }
@@ -21107,7 +21107,7 @@ const RECIPES = [
         { item: "Lime", prep: "juiced", quantity: "1/2", unit: "", category: "Produce" },
         { item: "Salt and pepper", prep: "to taste", quantity: "", unit: "", category: "Pantry" },
         { item: "Plain Greek yogurt", prep: "", quantity: "1/3", unit: "cup", category: "Dairy" },
-        { item: "Lime juice", prep: "", quantity: "1", unit: "tbsp", category: "Produce" },
+        { item: "Lime juice", prep: "", quantity: "1", unit: "tbsp", category: "Pantry" },
         { item: "Honey", prep: "", quantity: "1", unit: "tsp", category: "Pantry" },
         { item: "Garlic powder", prep: "", quantity: "1/4", unit: "tsp", category: "Pantry" },
         { item: "Salt", prep: "a pinch", quantity: "", unit: "", category: "Pantry" },
@@ -21195,7 +21195,7 @@ const RECIPES = [
         { item: "Garlic clove", prep: "", quantity: "1", unit: "small", category: "Produce" },
         { item: "Jalapeño", prep: "seeded", quantity: "1/2", unit: "", category: "Produce" },
         { item: "Fresh cilantro", prep: "roughly chopped", quantity: "1/2", unit: "cup", category: "Produce" },
-        { item: "Lime juice", prep: "", quantity: "2", unit: "tbsp", category: "Produce" },
+        { item: "Lime juice", prep: "", quantity: "2", unit: "tbsp", category: "Pantry" },
         { item: "Salt", prep: "", quantity: "1/4", unit: "tsp", category: "Pantry" },
         { item: "Water", prep: "for blending", quantity: "", unit: "", category: "Pantry" }
       ]
@@ -21357,7 +21357,7 @@ const RECIPES = [
         { item: "Avocado", prep: "mashed", quantity: "1/4", unit: "cup", category: "Produce" },
         { item: "Fresh cilantro", prep: "chopped", quantity: "1", unit: "tbsp", category: "Produce" },
         { item: "Red onion", prep: "diced", quantity: "2", unit: "tbsp", category: "Produce" },
-        { item: "Lime juice", prep: "", quantity: "1", unit: "tbsp", category: "Produce" }
+        { item: "Lime juice", prep: "", quantity: "1", unit: "tbsp", category: "Pantry" }
       ]
     },
 
@@ -21570,7 +21570,7 @@ const RECIPES = [
         { item: "Heavy cream", prep: "", quantity: "1", unit: "cup", category: "Dairy" },
         { item: "Sun-dried tomatoes", prep: "chopped", quantity: "1/2", unit: "cup", category: "Pantry" },
         { item: "Fresh basil", prep: "chopped", quantity: "2", unit: "tbsp", category: "Produce" },
-        { item: "Lemon juice", prep: "", quantity: "1", unit: "tbsp", category: "Produce" },
+        { item: "Lemon juice", prep: "", quantity: "1", unit: "tbsp", category: "Pantry" },
         { item: "Parmesan cheese", prep: "grated", quantity: "3/4", unit: "cup", category: "Dairy" },
         { item: "Chili flakes", prep: "for serving, optional", quantity: "", unit: "", category: "Pantry" },
         { item: "Black pepper", prep: "freshly ground, for serving, optional", quantity: "", unit: "", category: "Pantry" }
@@ -21907,7 +21907,7 @@ const RECIPES = [
         { item: "Light butter", prep: "", quantity: "1", unit: "tbsp", category: "Dairy" },
         { item: "Light mayonnaise", prep: "", quantity: "2", unit: "tbsp", category: "Pantry" },
         { item: "Plain Greek yogurt or light sour cream", prep: "", quantity: "2", unit: "tbsp", category: "Dairy" },
-        { item: "Lime juice", prep: "", quantity: "1/2", unit: "tbsp", category: "Produce" },
+        { item: "Lime juice", prep: "", quantity: "1/2", unit: "tbsp", category: "Pantry" },
         { item: "Chili powder", prep: "", quantity: "1/2", unit: "tsp", category: "Pantry" },
         { item: "Cotija cheese", prep: "crumbled", quantity: "2", unit: "tbsp", category: "Dairy" },
         { item: "Fresh cilantro", prep: "chopped", quantity: "2", unit: "tbsp", category: "Produce" },
@@ -21993,7 +21993,7 @@ const RECIPES = [
         { item: "Cucumber", prep: "finely diced", quantity: "1/2", unit: "cup", category: "Produce" },
         { item: "Fresh parsley", prep: "finely chopped", quantity: "1", unit: "tbsp", category: "Produce" },
         { item: "Red onion", prep: "finely diced", quantity: "1", unit: "tbsp", category: "Produce" },
-        { item: "Lemon juice", prep: "", quantity: "1", unit: "tsp", category: "Produce" },
+        { item: "Lemon juice", prep: "", quantity: "1", unit: "tsp", category: "Pantry" },
         { item: "Salt", prep: "to taste", quantity: "", unit: "", category: "Pantry" },
         { item: "Hummus", prep: "", quantity: "1/4", unit: "cup", category: "Pantry" },
         { item: "Olive oil", prep: "for drizzling", quantity: "1", unit: "tsp", category: "Pantry" }

@@ -164,6 +164,7 @@ decisions on record; they win over anything here.
 | `collection.html` / `collection.js` | One collection's recipe list (`collection.html?c=<id>`) + live search — ranked via `MCSearch.search()` (CI initiative 4), replacing a local… |
 | `mc-data.js` | The recipe data layer: a small index now, detail on demand |
 | `mc-fav.js` | The ❤ favorites store |
+| `mc-plan.js` | The This Week plan: which week it is for, the Monday rollover, and the one way to log, un-log, swap or remove a planned meal |
 | `mc-photos.js` | The photo library: cover and cook-log photo bytes in IndexedDB, not localStorage (re-audit gap #04) |
 | `mc-setlog.js` | Per-item add/remove states for the three set-shaped stores |
 | `mc-net.js` | The one shared online/offline signal |
@@ -200,6 +201,7 @@ decisions on record; they win over anything here.
 | `features.js` | The feature registry (`MC_FEATURES`); `check-tour-coverage.js` fails if an entry has no Quick Tour mention |
 | `recipes-index.js` / `recipes-detail-NN.js` | Generated — never hand-edit |
 | `tools/build-sw.py` | Regenerates `sw.js`'s precache list and (optionally) bumps the cache version |
+| `tools/test-mc-rehearsal.js` / `tools/fake-cloud.js` | A made-up cook's weeks on real pages, two phones, a stand-in cloud, fixed dates (blocking CI gate) |
 | `tools/smoke-test.js` | Drives the real app in Playwright/Chromium (blocking CI gate); takes an optional base URL for the nightly live run |
 | `tools/test-scaling-format.js` | The serving-scaling quantity formatter, measured against the real corpus |
 | `tools/test-quick-tour.js` | Does the Quick Tour tell the truth? |
@@ -228,6 +230,13 @@ decisions on record; they win over anything here.
   category within a slot's week (`SMW_WEEK_CATEGORY_PENALTY`, owner approval
   2026-12-09, #186): the day-before penalty alone let winter's soup bonus fill
   half the week. `smoke-test.js` holds a December draft under 40% soup.
+- **One plan, one week, one engine (`value-stream-roadmap.md`, owner decisions
+  2026-12-25):** a plan carries `weekOf`, a Monday. Planned meals are logged,
+  un-logged, swapped and removed through `MCPlan` only, so the plan, cook log,
+  tracker and macro history never disagree. A day is the phone's own date
+  (`MCPlan.dayKey()`), never `toISOString().slice(0, 10)`.
+- **An open form holds a reload:** `window.MC_BUSY` (`cookbook-sw.js`) is asked
+  by the update reload and by sync. Give a new typing overlay one of its classes.
 - **Don't extract the planner** without first counting the names it uses from
   the rest of `cookbook-home.js` (66 at C-08). Contiguous is not separable.
 - **Duplicated on purpose:** `prettyNumber`/`smallAmount`/`parseQtyNumber`/
@@ -448,7 +457,8 @@ set-store removals, timers, split data layer + generated-data freshness, units,
 search, import parser, pantry + grocery, scale + timeline, scaling formatter,
 photos, the edge function's SSRF guards, SW strategy, backup format, silent
 write paths, manifest, the Playwright smoke test (run twice: on the source and
-on a minified copy, since deploy minifies), the touch-target ratchet
+on a minified copy, since deploy minifies), the week rules (`test-mc-plan.js`)
+and the two-phone rehearsal, the touch-target ratchet
 (`check-a11y.mjs`), precache freshness, and shared-module drift. Several are
 **ratchets** (units fragmentation, touch targets, silent writes): a number may
 fall, never rise — lower it when you fix something, never raise it.
@@ -462,6 +472,7 @@ node tools/check-docs.js
 node tools/check-tour-coverage.js --check
 node tools/test-mc-bridge.js && node tools/test-mc-sync-merge.js
 node tools/test-mc-setlog.js
+node tools/test-mc-plan.js
 node tools/test-kitchen-timer-push.js
 node tools/test-mc-timers.js && node tools/test-mc-data.js
 node tools/test-mc-units.js
@@ -482,7 +493,8 @@ python3 tools/build-sw.py --check && node tools/build-data.js --check
 ```
 
 Also run `tools/smoke-test.js` (Playwright, needs a local server — `python3 -m
-http.server 8765 &` then `node tools/smoke-test.js`) before pushing anything
+http.server 8765 &` then `node tools/smoke-test.js`), and
+`node tools/test-mc-rehearsal.js http://localhost:8765` for the plan or sync, before pushing anything
 that touches load order, Cooking Mode, or the timers, and `tools/check-a11y.mjs`
 (Playwright, starts its own server — no `http.server` needed) before pushing
 anything that touches a touch target's size or position; both are blocking CI

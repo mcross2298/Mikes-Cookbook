@@ -174,18 +174,9 @@ const U = loadUnits();
   const MCU = sb.MCUnits, MCG = sb.MCGrocery;
   const RECIPES = sb.RECIPES;
 
-  function parseQtyNumber(qty) {
-    if (qty == null) return null;
-    var s = String(qty).trim();
-    var m = s.match(/^(\d+)\s+(\d+)\/(\d+)$/);
-    if (m) return parseInt(m[1], 10) + parseInt(m[2], 10) / parseInt(m[3], 10);
-    if ((m = s.match(/^(\d+)\/(\d+)$/))) return parseInt(m[1], 10) / parseInt(m[2], 10);
-    if (/^-?\d*\.?\d+$/.test(s)) return parseFloat(s);
-    return null;
-  }
-
   // The same bucket key buildGrocery() computes, using the REAL
-  // groceryMergeName so this measurement can't drift from production.
+  // groceryMergeName and amountsOf so this measurement can't drift from
+  // production (it had its own quantity parser until ranges and sums were read).
   const buckets = {};
   RECIPES.forEach((r) => {
     const by = r.ingredients_by_serving || {};
@@ -196,12 +187,13 @@ const U = loadUnits();
       const cat = ing.category || 'Other';
       const mergeName = MCG.groceryMergeName(item);
       const ikey = cat + '|' + mergeName;
-      const num = parseQtyNumber(ing.quantity);
-      const res = MCU.resolveUnit(mergeName, ing.unit || '', num);
-      const bkey = res.kind === 'conv' ? 'cls:' + res.cls
-        : res.kind === 'count' ? 'u:__count__'
-        : 'u:' + res.unit;
-      (buckets[ikey] = buckets[ikey] || new Set()).add(bkey);
+      MCG.amountsOf(ing.quantity, ing.unit || '').forEach((a) => {
+        const res = MCU.resolveUnit(mergeName, a.unit, a.num);
+        const bkey = res.kind === 'conv' ? 'cls:' + res.cls
+          : res.kind === 'count' ? 'u:__count__'
+          : 'u:' + res.unit;
+        (buckets[ikey] = buckets[ikey] || new Set()).add(bkey);
+      });
     });
   });
 
@@ -209,7 +201,7 @@ const U = loadUnits();
   const fragmenting = Object.values(buckets).filter((s) => s.size > 1).length;
 
   const OLD_BASELINE = 208;         // pre-mc-units.js, same corpus, documented in CI-INITIATIVES.md
-  const RATCHET_CEILING = 171;      // current measurement (179 → 171: package sizes, #182) — lower this as DENSITY/aliases improve, never raise it
+  const RATCHET_CEILING = 169;      // current measurement (179 → 171: package sizes, #182; → 169: ranges read, one category per item) — lower this as DENSITY/aliases improve, never raise it
 
   console.log('  corpus fragmentation: ' + fragmenting + ' / ' + totalIdentities +
     ' identities resolve to >1 quantity bucket (was ' + OLD_BASELINE + ' before mc-units.js)');

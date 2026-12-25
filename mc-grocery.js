@@ -226,6 +226,24 @@
   //    never applies to a normal bulk ingredient (olive oil, honey, rice…)
   //    just because a fraction looks awkward — the rest of buildGrocery
   //    already leaves those as their real called-for amount.
+  // Amounts written as a range or a sum. A range buys its high end (this
+  // file's standing rule: round up); "1/4 cup + 1 tbsp" is two amounts. Both
+  // used to print as loose text beside the total, never added in.
+  function amountsOf(quantity, unit) {
+    var n = parseQty(quantity);
+    if (n != null) return [{ num: n, unit: unit }];
+    var s = String(quantity == null ? "" : quantity).trim();
+    var r = s.match(/^([\d.\/ ]+?)\s*[-–]\s*([\d.\/ ]+)$/);
+    if (r && parseQty(r[1]) != null && parseQty(r[2]) != null) {
+      return [{ num: Math.max(parseQty(r[1]), parseQty(r[2])), unit: unit }];
+    }
+    var parts = !unit && s.indexOf("+") > 0 ? s.split("+").map(function (t) {
+      var m = t.trim().match(/^([\d.\/ ]+?)\s+([a-z]+)$/i), v = m && parseQty(m[1]);
+      return v == null ? null : { num: v, unit: m[2] };
+    }) : [null];
+    return parts.every(Boolean) ? parts : [{ num: null, unit: unit }];
+  }
+
   var DISCRETE_UNIT_RE = /^(|small|medium|large|whole)$|\b(packets?|sachets?|cans?|jars?|boxe?s?|bags?|bottles?|containers?|scoops?|packs?)\b/i;
   function isDiscreteUnit(unit) {
     return DISCRETE_UNIT_RE.test((unit || "").trim().toLowerCase());
@@ -289,7 +307,6 @@
       list.forEach(function (ing) {
         var item = (ing.item || "").trim();
         if (!item) return;
-        var unit = (ing.unit || "").trim();
         var cat  = ing.category || "Other";
         var mergeName = groceryMergeName(item);
         var ikey = cat + "|" + mergeName;
@@ -304,7 +321,8 @@
         }
         if (it.mealUids.indexOf(meal.uid) < 0) it.mealUids.push(meal.uid);
 
-        var num = parseQty(ing.quantity);
+        amountsOf(ing.quantity, (ing.unit || "").trim()).forEach(function (amt) {
+        var num = amt.num, unit = amt.unit;
         if (num != null && factor !== 1) num = num * factor;
         unit = aliasCountUnit(item, unit, num);
         var res = MCUnits.resolveUnit(mergeName, unit, num);
@@ -368,6 +386,7 @@
         } else if (ing.quantity != null && String(ing.quantity).trim()) {
           it.texts.push(String(ing.quantity).trim() + (unit ? " " + unit : ""));
         }
+        });
       });
     });
 
@@ -407,7 +426,16 @@
           }
           var qty = parts.join(" · ");
           var pu = parts.length ? purchaseUnitFor(it.item) : null;
-          if (pu) qty = "1 " + pu;
+          if (pu) {
+            // Two recipes that each empty a packet need two. A spoonful or a
+            // weight still means one.
+            var packs = it.bucketOrder.reduce(function (n, bkey) {
+              var b = it.buckets[bkey];
+              return n + (b.kind === "raw" && b.hasNum && isDiscreteUnit(b.unit) ? b.sum : 0);
+            }, 0);
+            packs = Math.max(1, Math.ceil(packs - 1e-9));
+            qty = packs + " " + pu + (packs > 1 ? "s" : "");
+          }
 
           // Pantry-quantity comparison (roadmap: "Real Pantry Inventory") needs
           // a single (qty, unit) pair that re-resolves through the exact same
@@ -504,6 +532,7 @@
     mergeIngredientKeys: mergeIngredientKeys,
     // exposed for tests / future callers, not currently used outside
     parseQty: parseQty,
+    amountsOf: amountsOf,
     servingTier: servingTier,
     prettyQty: prettyQty,
     prettyMeasure: prettyMeasure,

@@ -12,6 +12,14 @@
 
 ---
 
+## 0b. Value stream audit (2026-12-25)
+
+Every figure followed from the tap it starts as to each screen that shows it,
+the method used in the workout and finance apps. Decisions, fixes and what is
+left are in `value-stream-roadmap.md`.
+
+---
+
 ## 0a. End-to-end engine audit (2026-09-12) — shipped
 
 A full-stack pass over the five core engines (serving/macro scaling, grocery +

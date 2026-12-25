@@ -230,7 +230,7 @@
   // The flat list is the default view; the day/slot tags drive the optional
   // Schedule view. The same meal set always feeds the grocery list + recipes,
   // so "structure" only changes how meals are organized, not what you buy.
-  var PLAN_KEY    = "mc-cookbook:mealplan";          // { meals: [ {uid,id,serving,day,slot} ] }
+  var PLAN_KEY    = "mc-cookbook:mealplan";          // { meals: [ {uid,id,serving,day,slot} ], startedAt, weekOf } — see mc-plan.js
   var GROC_KEY    = "mc-cookbook:mealplan:grocery"; // [ checked merge-keys ]
   var HISTORY_KEY = "mc-cookbook:mealplan:history"; // [ { savedAt, label, meals } ]
   var CUSTOM_KEY  = "mc-cookbook:mealplan:custom";  // [ { uid, text, done } ]
@@ -277,15 +277,13 @@
     return recipes().filter(function (r) { return isMealEligible(r, slot); });
   }
 
+  // The plan's shape, its week and what logging a meal writes are mc-plan.js's
+  // (value stream audit, December 2026), shared with the recipe and collection
+  // pages. This file adds what only the shell has: the badge and Home's draft.
   function loadPlan() {
-    try {
-      var p = JSON.parse(localStorage.getItem(PLAN_KEY) || "{}") || {};
-      if (!Array.isArray(p.meals)) p.meals = [];
-      if (!("startedAt" in p)) p.startedAt = null;
-      if (!("day7Dismissed" in p)) p.day7Dismissed = false;
-      backfillMealSnapshots(p);
-      return p;
-    } catch (e) { return { meals: [], startedAt: null, day7Dismissed: false }; }
+    var p = MCPlan.load();
+    backfillMealSnapshots(p);
+    return p;
   }
   // Self-heal meal entries missing their {title,icon,macros} bridge snapshot
   // (e.g. restored from an older export/import predating mealSnapshot, or any
@@ -305,30 +303,21 @@
     });
     if (changed) savePlan(p);
   }
-  // Auto-stamps startedAt the moment a plan first gets meals, and clears it
-  // (plus the day-7 dismissal flag) once the plan empties out, so a fresh
-  // plan always gets its own 7-day window for the day-7 archive prompt.
   function savePlan(p) {
-    if (p.meals && p.meals.length) {
-      if (!p.startedAt) {
-        p.startedAt = new Date().toISOString();
-        // A manually-built plan means the auto-draft offer (Home) is moot
-        // until the plan empties out again — clear any standing dismissal.
-        clearAutoDraftDismiss();
-        homeAutoDraftGrid = null;
-      }
-    } else {
-      p.startedAt = null;
-      p.day7Dismissed = false;
+    if (p.meals && p.meals.length && !p.startedAt) {
+      // A manually-built plan means the auto-draft offer (Home) is moot
+      // until the plan empties out again — clear any standing dismissal.
+      clearAutoDraftDismiss();
+      homeAutoDraft = null;
     }
-    var ok = writeStore(PLAN_KEY, JSON.stringify(p));
+    var ok = MCPlan.save(p);
     updateAppBadge();   // every plan mutation funnels through here
     return ok;
   }
   // Home's auto-drafted-week offer (see renderAutoDraftCard): only offered
   // when the plan is empty, and dismissing it snoozes the offer for ~7 days
   // or until the plan changes (savePlan clears the dismissal above).
-  var homeAutoDraftGrid = null;
+  var homeAutoDraft = null;      // { key, grid }
   function loadAutoDraftDismissedAt() {
     try { return parseInt(localStorage.getItem(AUTODRAFT_DISMISS_KEY) || "0", 10) || 0; }
     catch (e) { return 0; }
@@ -343,9 +332,6 @@
     if (planMeals().length) return false;
     var at = loadAutoDraftDismissedAt();
     return !(at > 0 && (Date.now() - at) < AUTODRAFT_COOLDOWN_MS);
-  }
-  function newUid() {
-    return Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   }
   // Not every recipe authors a serving_2 tier (batch-yield recipes author
   // just one serving_N matching native_serving/scaling_options — see
@@ -365,73 +351,21 @@
   // recipe id and nothing else. macro_profiles are per single serving and
   // identical across every authored tier (CLAUDE.md "Serving ladder"), so a
   // snapshot never goes stale even if the meal's serving count changes later.
-  // Shared tier resolution: NOT every recipe authors a serving_2 tier (batch-
-  // yield/single-serving recipes author just one serving_N matching
-  // native_serving/scaling_options — see CLAUDE.md's "Serving ladder").
-  // mealMacros()/computeWeekMacros() below used to hardcode
-  // r.macro_profiles.serving_2 directly — for a serving_1-only recipe (e.g.
-  // Baked Berry Protein Breakfast Bowl, Buffalo Ranch Turkey Burrito Bowl,
-  // Chicken Fajita Sweet Potato Bowl) that resolved to {} and silently logged
-  // 0 kcal/0g everything. Centralized here so every macro consumer falls back
-  // the same way mealSnapshot always has.
-  function perServingMacroTier(r, serving) {
-    if (!r || !r.macro_profiles) return null;
-    var tier = serving || defaultServingFor(r.recipe_id);
-    return r.macro_profiles["serving_" + tier] ||
-      r.macro_profiles["serving_" + (r.native_serving || 2)] || null;
-  }
-  // Normalize recipes-data.js's field names (calories/protein_g/fat_g/carbs_g)
-  // to the {kcal,p,f,c} shape mc_macros_v1 entries already use natively, so
-  // the workout side (mc-bridge.js) can pass this straight into an addEntry()
-  // `per:` field with zero further translation. macro_profiles values are
-  // already per SINGLE serving and identical across every authored tier
-  // (CLAUDE.md "Serving ladder") — never scale these by meal.serving.
-  function macrosFromTier(m) {
-    return m ? {
-      kcal: Math.round(m.calories || 0), p: Math.round(m.protein_g || 0),
-      f: Math.round(m.fat_g || 0), c: Math.round(m.carbs_g || 0)
-    } : null;
-  }
-  function mealSnapshot(id, serving) {
-    var r = recipeById(id);
-    if (!r) return { title: null, icon: null, macros: null };
-    var macros = macrosFromTier(perServingMacroTier(r, serving));
-    return { title: r.title || null, icon: r.icon || null, macros: macros };
-  }
-  // Every in-place edit to a meal bumps this, so mc-sync.js's
-  // mergeMealsByUid() can tell which device's copy is the newer one. Cheap
-  // and additive: a legacy meal with no `mts` still merges exactly as before.
-  function stampMeal(m) { if (m) m.mts = Date.now(); return m; }
-
+  // Which tier, and why a missing one is null and not 0 kcal: mc-plan.js.
+  function perServingMacroTier(r, serving) { return MCPlan.macroTier(r, serving); }
+  function mealSnapshot(id, serving) { return MCPlan.snapshot(recipeById(id), serving); }
   function addMeal(id, opts) {
-    opts = opts || {};
-    var p = loadPlan();
-    var serving = opts.serving || defaultServingFor(id);
-    var meal = Object.assign({
-      uid: newUid(), id: id,
-      serving: serving,
-      day: opts.day || null,
-      slot: opts.slot || null,
-      completed: false,
-      completedAt: null,
-      // Mutation timestamp — mc-sync.js's mergeMealsByUid() resolves a
-      // cross-device conflict on this meal by keeping the newer stamp. A
-      // meal's mutable fields (completed/serving/id) are otherwise
-      // unmergeable: local always won, so an edit on one device never
-      // reached the other. Stamp on create AND on every in-place edit.
-      mts: Date.now()
-    }, mealSnapshot(id, serving));
-    p.meals.push(meal);
-    // savePlan()'s writeStore() already raises the storage-full toast on
-    // failure — returning null here (instead of the meal that never actually
-    // got persisted) stops mc-cards.js's plan button from ALSO showing
-    // "Added ✓" right next to that warning.
-    if (!savePlan(p)) return null;
+    var p = loadPlan(), wasEmpty = !p.meals.length;
+    // Returns null when the write failed; mc-cards.js's plan button treats
+    // that as "don't show Added ✓" next to the storage-full warning.
+    var meal = MCPlan.add(recipeById(id) || { recipe_id: id }, opts);
+    if (meal && wasEmpty) { clearAutoDraftDismiss(); homeAutoDraft = null; }
+    updateAppBadge();
     return meal;
   }
   function updateMeal(uid, patch) {
     var p = loadPlan();
-    p.meals.forEach(function (m) { if (m.uid === uid) { for (var k in patch) m[k] = patch[k]; stampMeal(m); } });
+    p.meals.forEach(function (m) { if (m.uid === uid) { for (var k in patch) m[k] = patch[k]; MCPlan.stamp(m); } });
     savePlan(p);
   }
   function removeMeal(uid) {
@@ -441,13 +375,20 @@
   }
   // Re-inserts a previously-removed meal object as-is (same uid/serving/day/
   // slot/completed state) — powers the "Removed — Undo" toast on removeBtn.
-  function restoreMeal(meal) {
+  // `week` is the plan's week when it was removed: putting back the only meal
+  // on a Saturday must not move it to next week.
+  function restoreMeal(meal, week) {
     var p = loadPlan();
+    if (!p.meals.length) p.weekOf = week;
     p.meals.push(meal);
     savePlan(p);
   }
   function clearPlan() { savePlan({ meals: [] }); }
   function planMeals() { return loadPlan().meals; }
+  function todaysPlanMeals() { return MCPlan.todaysMeals(loadPlan()); }
+  // "this week", or "next week" for a plan made ahead on a weekend.
+  function planIsAhead(p) { p = p || loadPlan(); return !!p.weekOf && p.weekOf > MCPlan.mondayOf(); }
+  function planWeekKey() { return loadPlan().weekOf || MCPlan.newPlanWeek(); }
   function planRecipeIds() {                          // unique recipe ids, first-seen order
     var seen = {}, out = [];
     planMeals().forEach(function (m) { if (!seen[m.id]) { seen[m.id] = 1; out.push(m.id); } });
@@ -470,6 +411,20 @@
     }
   }
 
+  // A tick says "this is in the cart". A meal added to the plan afterwards that
+  // needs the same item needs more of it, so the row opens again. The tick's
+  // own time is in mc-setlog.js; nothing new is stored.
+  function grocTicked(row, checked) {
+    if (!checked.has(row.key)) return false;
+    var e = window.MCSetLog && MCSetLog.load()["gro:" + row.key];
+    if (!e || !e.on || !e.ts) return true;
+    var meals = planMeals();
+    return !(row.mealUids || []).some(function (uid) {
+      var m = meals.filter(function (x) { return x.uid === uid; })[0];
+      return m && MCPlan.addedAt(m) > e.ts;
+    });
+  }
+
   /* ── Cook log (shared with the recipe detail page's "I Cooked This") ───
      Drives "made recently" awareness in the planner picker and Smart Week's
      repeat-avoidance. Entries may be bare ISO strings (legacy) or
@@ -487,35 +442,6 @@
       return o;
     } catch (e) { return {}; }
   }
-  function saveCookedMap(map) {
-    writeStore(COOKED_KEY, JSON.stringify(map));
-  }
-  // Mirrors cookbook.js's logCooked/removeCooked. Returns the ISO timestamp
-  // used, so the caller can stash it on the meal and remove exactly this
-  // entry later without touching any recipe-page-authored history.
-  function logCookEntry(id) {
-    var map = loadCookedMap();
-    var at = new Date().toISOString();
-    if (!Array.isArray(map[id])) map[id] = [];
-    map[id].push({ at: at, photo: null });
-    saveCookedMap(map);
-    return at;
-  }
-  function removeCookEntry(id, at) {
-    var map = loadCookedMap();
-    if (!Array.isArray(map[id])) return;
-    map[id] = map[id].filter(function (e) {
-      var eat = typeof e === "string" ? e : (e && e.at);
-      return eat !== at;
-    });
-    if (!map[id].length) delete map[id];
-    saveCookedMap(map);
-    // Mirrors cookbook.js's own removeCooked(): the entry's photo, if any,
-    // lives in mc-photos.js's library keyed by this same `at`, not in this
-    // store — removing the entry here without this orphans that blob
-    // forever (re-audit critical gap #04). A no-op when there was no photo.
-    if (window.MCPhotos) MCPhotos.removeCookPhoto(id, at);
-  }
   function lastCookedAt(id) {
     var list = loadCookedMap()[id];
     if (!Array.isArray(list) || !list.length) return null;
@@ -528,20 +454,20 @@
   }
   function daysSinceCooked(id) {
     var t = lastCookedAt(id);
-    return t == null ? null : Math.floor((Date.now() - t) / 86400000);
+    return t == null ? null : MCPlan.daysAgo(t);   // calendar days: last night is 1
   }
 
   /* ── Consistency streak (Home hero) ──────────────────────────────────
      Derived only — no new storage. A day "counts" if it has either a cook-log
      entry (COOKED_KEY, any recipe) or a tracker entry (mc_macros_v1),
      so cooking-only or tracking-only days both keep the streak alive. */
-  function ymd(d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+  function ymd(d) { return MCPlan.dayKey(d); }
   function loadCookedDateSet() {
     var map = loadCookedMap(), days = {};
     Object.keys(map).forEach(function (id) {
       (map[id] || []).forEach(function (e) {
         var at = typeof e === "string" ? e : (e && e.at);
-        if (at) days[at.slice(0, 10)] = 1;
+        if (at) days[MCPlan.dayKey(at)] = 1;
       });
     });
     return days;
@@ -571,12 +497,11 @@
     return streak;
   }
 
-  /* ── Weekly consistency recap (Home, Sun/Mon only) ────────────────────
-     A "wrapped"-style summary of the last 7 days — days active, meals
-     cooked, and (if tracker goals exist) how many of those days landed
-     within ±15% of the kcal goal. Pairs with the existing Sunday reminder
-     trigger without being formally wired to it. Dismissible per week so it
-     doesn't nag once seen. */
+  /* ── Weekly recap (Home, Sun/Mon only) ────────────────────────────────
+     Monday to Sunday (owner decision 2026-12-25): Sunday recaps the week that
+     is ending, Monday the one that just ended — the same week, so one
+     dismissal covers both days. Days active, meals cooked, that week's own
+     plan, and (if tracker goals exist) days within ±15% of the kcal goal. */
   var RECAP_DISMISS_KEY = "mc-cookbook:mealplan:recap-dismissed";
   function loadRecapDismissedWeek() {
     try { return localStorage.getItem(RECAP_DISMISS_KEY) || ""; } catch (e) { return ""; }
@@ -584,78 +509,66 @@
   function dismissRecapForWeek(weekKey) {
     writeStore(RECAP_DISMISS_KEY, weekKey);
   }
-  function weekKeyFor(d) {
-    var offset = (d.getDay() + 6) % 7;
-    var monday = new Date(d);
-    monday.setDate(d.getDate() - offset);
-    return ymd(monday);
+  function recapWeekKey() {
+    var mon = MCPlan.mondayOf();
+    return todayDayCode() === "Mon" ? MCPlan.addDays(mon, -7) : mon;
+  }
+  // Everything planned for one week: the live plan if it is that week's, and
+  // whatever of it was saved to Past weeks.
+  function mealsPlannedFor(week) {
+    var seen = {}, out = [];
+    [loadPlan()].concat(loadHistory()).forEach(function (w) {
+      if (!w || w.weekOf !== week) return;
+      (w.meals || []).forEach(function (m) { if (m && !seen[m.uid]) { seen[m.uid] = 1; out.push(m); } });
+    });
+    return out;
   }
   function weeklyRecapStats() {
-    var cooked = loadCookedDateSet(), tracked = loadTrackedDateSet();
-    var cookedMap = loadCookedMap(), cookedCountByDate = {};
-    Object.keys(cookedMap).forEach(function (id) {
-      (cookedMap[id] || []).forEach(function (e) {
-        var at = typeof e === "string" ? e : (e && e.at);
-        if (!at) return;
-        var d = at.slice(0, 10);
-        cookedCountByDate[d] = (cookedCountByDate[d] || 0) + 1;
-      });
-    });
+    var week = recapWeekKey(), inWeek = {}, i;
+    for (i = 0; i < 7; i++) inWeek[MCPlan.addDays(week, i)] = 1;
+    var tracked = loadTrackedDateSet(), cooks = cookEntries(), cookedOn = {};
+    var mealsCooked = cooks.filter(function (c) {
+      var k = MCPlan.dayKey(c.t);
+      if (inWeek[k]) cookedOn[k] = 1;
+      return inWeek[k];
+    }).length;
     var goals = window.MCTrackerStore && MCTrackerStore.getGoals();
-    var daysLogged = 0, mealsCooked = 0, goalHitDays = 0, daysWithGoalData = 0;
-    for (var i = 0; i < 7; i++) {
-      var d = new Date();
-      d.setDate(d.getDate() - i);
-      var key = window.MCTrackerStore ? MCTrackerStore.keyFromDate(d) : ymd(d);
-      if (cooked[key] || tracked[key]) daysLogged++;
-      mealsCooked += cookedCountByDate[key] || 0;
-      if (goals && goals.kcal && window.MCTrackerStore) {
-        var totals = MCTrackerStore.totalsOf(MCTrackerStore.entriesFor(key));
-        if (totals.kcal > 0) {
-          daysWithGoalData++;
-          var pct = totals.kcal / goals.kcal;
-          if (pct >= 0.85 && pct <= 1.15) goalHitDays++;
-        }
+    var daysLogged = 0, goalHitDays = 0, daysWithGoalData = 0;
+    Object.keys(inWeek).forEach(function (key) {
+      if (cookedOn[key] || tracked[key]) daysLogged++;
+      if (!(goals && goals.kcal)) return;
+      var totals = MCTrackerStore.totalsOf(MCTrackerStore.entriesFor(key));
+      if (!(totals.kcal > 0)) return;
+      daysWithGoalData++;
+      var pct = totals.kcal / goals.kcal;
+      if (pct >= 0.85 && pct <= 1.15) goalHitDays++;
+    });
+    var scheduled = mealsPlannedFor(week).filter(function (m) { return m.day; });
+    // Workouts finished in the same week, from the bridge's pulled
+    // mc_workout_log_v1. null (not 0) when that store has never been pulled:
+    // a cook who never linked the workout app is not told "0 workouts".
+    var workouts = null;
+    try {
+      if (localStorage.getItem("mc_workout_log_v1") != null && window.MCBridge) {
+        workouts = MCBridge.recentWorkouts(200).filter(function (w) { return inWeek[MCPlan.dayKey(w.date)]; }).length;
       }
-    }
-    // Planned-vs-cooked adherence: This Week's plan is a recurring Mon-Sun
-    // template (m.day is a day-code, not a date — see planMeals()), so
-    // "adherence" here means the active plan's own completion, not a
-    // rolling calendar window like the stats above.
-    var scheduled = planMeals().filter(function (m) { return m.day; });
-    var plannedCount = scheduled.length;
-    var completedCount = scheduled.filter(function (m) { return m.completed; }).length;
-    // Roadmap B2 — fuse in workouts completed over the same rolling 7-day
-    // window as the stats above (today back through 6 days ago), from the
-    // bridge's pulled mc_workout_log_v1. null (not 0) when that store has
-    // never been pulled at all — i.e. never signed in / never linked the
-    // workout app — so the line doesn't claim "0 workouts" to someone who's
-    // never connected the two apps; a real 0 for a linked-but-rest week is
-    // still shown, since that's genuine fused signal.
-    var hasWorkoutData = false;
-    try { hasWorkoutData = localStorage.getItem('mc_workout_log_v1') != null; } catch (e) {}
-    var workoutsThisWeek = null;
-    if (hasWorkoutData && window.MCBridge) {
-      var recapStart = new Date();
-      recapStart.setDate(recapStart.getDate() - 6);
-      recapStart.setHours(0, 0, 0, 0);
-      workoutsThisWeek = MCBridge.workoutsSince(recapStart.getTime());
-    }
+    } catch (e) {}
     return {
-      daysLogged: daysLogged, mealsCooked: mealsCooked, goalHitDays: goalHitDays, daysWithGoalData: daysWithGoalData,
-      plannedCount: plannedCount, completedCount: completedCount, workoutsThisWeek: workoutsThisWeek
+      week: week, daysLogged: daysLogged, mealsCooked: mealsCooked, goalHitDays: goalHitDays, daysWithGoalData: daysWithGoalData,
+      plannedCount: scheduled.length, completedCount: scheduled.filter(function (m) { return m.completed; }).length,
+      workoutsThisWeek: workouts
     };
   }
   function renderWeeklyRecapCard() {
     var code = todayDayCode();
     if (code !== "Sun" && code !== "Mon") return null;
-    var weekKey = weekKeyFor(new Date());
+    var weekKey = recapWeekKey();
     if (loadRecapDismissedWeek() === weekKey) return null;
     var stats = weeklyRecapStats();
     if (!stats.daysLogged) return null;   // nothing happened this week — no recap to show
 
     var card = el("div", "home-hero-card recap-card");
-    card.appendChild(el("p", "home-hero-eyebrow", "Past 7 Days"));
+    card.appendChild(el("p", "home-hero-eyebrow", "Your week · " + esc(MCPlan.weekLabel(weekKey))));
     var line = stats.daysLogged + " of 7 days active · " +
       stats.mealsCooked + (stats.mealsCooked === 1 ? " meal" : " meals") + " cooked";
     if (stats.daysWithGoalData > 0) {
@@ -805,7 +718,7 @@
     return sorted.slice(0, 2).join(" & ") + " Week";
   }
   function archiveWeek(customLabel) {
-    var meals = planMeals();
+    var plan = loadPlan(), meals = plan.meals;
     if (!meals.length) return;
     var arr = loadHistory();
     var now = new Date();
@@ -814,9 +727,20 @@
     // shape as GROC_KEY) — feeds pantryCandidates()'s "you've bought this N
     // weeks running" suggestion. Older archives predate this field and are
     // simply skipped by that heuristic, not treated as "never checked."
-    arr.unshift({ savedAt: now.toISOString(), label: label, meals: meals, grocery: Array.from(loadGroc()) });
-    if (arr.length > 8) arr = arr.slice(0, 8);
-    saveHistory(arr);
+    arr.unshift({ savedAt: now.toISOString(), label: label, meals: meals, grocery: Array.from(loadGroc()), weekOf: plan.weekOf });
+    saveHistory(MCPlan.capHistory(arr));
+  }
+  // Monday: last week's plan moves to Past weeks by itself (owner decision
+  // 2026-12-25), its shopping ticks with it, and Home offers a new draft.
+  // Runs on every open and whenever an open app crosses midnight.
+  function rolloverWeek() {
+    var moved = MCPlan.rollover(Array.from(loadGroc()), tagFrequencyName);
+    if (!moved) return false;
+    saveGroc(new Set());
+    clearAutoDraftDismiss();
+    homeAutoDraft = null;
+    updateAppBadge();
+    return true;
   }
   // Grocery items checked off (bought) in each of the last few archived
   // weeks running, not already marked a pantry staple — a real "you keep
@@ -838,25 +762,13 @@
     });
     return out;
   }
-  // Has the active plan's 7-day window elapsed since its first meal was
-  // added? Checked at app boot (no real background cron available).
-  var SMW_WEEK_MS = 7 * 24 * 60 * 60 * 1000;
-  function planWeekElapsed(p) {
-    if (!p.startedAt) return false;
-    var started = Date.parse(p.startedAt);
-    return !isNaN(started) && (Date.now() - started) >= SMW_WEEK_MS;
-  }
-  function shouldPromptDay7(p) {
-    return p.meals.length > 0 && !p.day7Dismissed && planWeekElapsed(p);
-  }
-
   /* ── Completion tracking & macro history ──────────────────────────────
      "Mark Completed" flips a meal's completed/completedAt, logs its macros
-     to MACRO_HISTORY_KEY, and appends a shared cook-log entry (feeding
-     Smart Week's repeat-avoidance) — all keyed by uid/cookLogAt so
-     re-toggling never double-counts. Un-marking removes both. Macro math
-     mirrors computeWeekMacros: perServingMacroTier() resolves whichever tier
-     the recipe actually authored (never hardcodes serving_2), and the
+     to MACRO_HISTORY_KEY, appends a shared cook-log entry (feeding Smart
+     Week's repeat-avoidance) and logs one serving to the Tracker — all in
+     mc-plan.js, keyed by the meal so re-toggling never double-counts. Macro
+     math mirrors computeWeekMacros: perServingMacroTier() resolves whichever
+     tier the recipe actually authored (never hardcodes serving_2), and the
      resulting per-serving value is used as-is — macro_profiles is already
      per single serving and never scales with meal.serving. */
   var MACRO_HISTORY_KEY = "mc-cookbook:mealplan:macrohistory";
@@ -864,75 +776,15 @@
     try { return JSON.parse(localStorage.getItem(MACRO_HISTORY_KEY) || "[]"); }
     catch (e) { return []; }
   }
-  function saveMacroHistory(arr) {
-    writeStore(MACRO_HISTORY_KEY, JSON.stringify(arr));
-  }
-  function mealMacros(m) {
-    var r = recipeById(m.id);
-    return macrosFromTier(perServingMacroTier(r, m.serving));
-  }
-  function logMealMacros(m) {
-    var macros = mealMacros(m);
-    if (!macros) return;
-    var arr = loadMacroHistory().filter(function (e) { return e.uid !== m.uid; });
-    arr.push({
-      uid: m.uid, recipeId: m.id, day: m.day || null, slot: m.slot || null,
-      serving: m.serving || 2, completedAt: m.completedAt,
-      date: (m.completedAt || "").slice(0, 10),
-      kcal: macros.kcal, p: macros.p, f: macros.f, c: macros.c
-    });
-    saveMacroHistory(arr);
-  }
-  function unlogMealMacros(uid) {
-    saveMacroHistory(loadMacroHistory().filter(function (e) { return e.uid !== uid; }));
-  }
-  // Bridges "Mark Completed" to the in-app macro Tracker (tracker-store.js) —
-  // previously the planner only fed its own recency scoring (macrohistory
-  // above), so a completed meal never showed up in the day's actual macro
-  // totals unless separately re-logged from the recipe page. The planner
-  // already knows recipe/serving/time, so there's no reason to make the cook
-  // do that twice. m.trackerEntryId/trackerDayKey round-trip through the
-  // plan so un-completing removes the exact entry, not just any match.
-  function logMealToTracker(m) {
-    if (!window.MCTrackerStore) return;
-    var macros = mealMacros(m);
-    if (!macros) return;
-    var r = recipeById(m.id);
-    var slotMs = Date.parse(m.completedAt) || Date.now();
-    var entry = MCTrackerStore.addEntry({
-      name: (r && r.title) || m.id, source: "recipe", unit: "serving", qty: 1,
-      per: { kcal: macros.kcal, p: macros.p, f: macros.f, c: macros.c }
-    }, slotMs);
-    m.trackerEntryId = entry.id;
-    m.trackerDayKey = MCTrackerStore.keyFromDate(new Date(slotMs));
-  }
-  function unlogMealFromTracker(m) {
-    if (!window.MCTrackerStore || !m.trackerEntryId || !m.trackerDayKey) return;
-    MCTrackerStore.removeEntry(m.trackerDayKey, m.trackerEntryId);
-    m.trackerEntryId = null;
-    m.trackerDayKey = null;
-  }
   // Returns true when this tap just completed the final remaining meal of
   // the week, so the caller can surface the "Save Week Block?" prompt.
   function toggleMealCompleted(uid) {
-    var p = loadPlan();
-    var m = p.meals.filter(function (x) { return x.uid === uid; })[0];
+    var m = planMeals().filter(function (x) { return x.uid === uid; })[0];
     if (!m) return false;
-    m.completed = !m.completed;
-    m.completedAt = m.completed ? new Date().toISOString() : null;
-    stampMeal(m);
-    if (!m.completed) {
-      unlogMealMacros(uid);
-      if (m.cookLogAt) { removeCookEntry(m.id, m.cookLogAt); m.cookLogAt = null; }
-      unlogMealFromTracker(m);
-      savePlan(p);
-      return false;
-    }
-    logMealMacros(m);
-    m.cookLogAt = logCookEntry(m.id);
-    logMealToTracker(m);
-    savePlan(p);
-    return p.meals.length > 0 && p.meals.every(function (x) { return x.completed; });
+    var done = m.completed ? null : MCPlan.complete(uid, recipeById(m.id));
+    if (m.completed) MCPlan.uncomplete(uid);
+    updateAppBadge();
+    return !!(done && done.allDone);
   }
 
   /* ── Post-log celebration ─────────────────────────────────────────────
@@ -941,9 +793,11 @@
      the thing" action. beforeTotals is a snapshot taken by the caller BEFORE
      toggleMealCompleted() runs, so this can tell "logging this meal is what
      just pushed a macro over goal" apart from an ordinary log. */
-  function celebrateMealLogged(beforeTotals) {
-    var msg = "Logged for today.";
-    if (window.MCTrackerStore && beforeTotals) {
+  function celebrateMealLogged(beforeTotals, uid) {
+    var m = planMeals().filter(function (x) { return x.uid === uid; })[0];
+    var late = !!(m && m.cookLogAt && MCPlan.daysAgo(m.cookLogAt) > 0);
+    var msg = "Logged for " + (late ? DAY_LONG[m.day] || m.day : "today") + ".";
+    if (!late && window.MCTrackerStore && beforeTotals) {
       var goals = MCTrackerStore.getGoals();
       var after = MCTrackerStore.totalsOf(MCTrackerStore.entriesFor(MCTrackerStore.todayKey()));
       if (goals && goals.p && beforeTotals.p < goals.p && after.p >= goals.p) {
@@ -1189,12 +1043,14 @@
   function wkMode(modeKey) { return WEEK_MODES[modeKey] || WEEK_MODES.balanced; }
 
   // Full 7-day grid for a scope: [{ day, slot, id }], best-effort no-repeat.
+  // args.days limits it to the days still ahead (owner decision 2026-12-25: a
+  // draft made on Thursday is Thursday to Sunday).
   function wkGenerateWeek(scopeKey, modeKey, args) {
     var scope = SMART_SCOPES.filter(function (s) { return s.key === scopeKey; })[0] || SMART_SCOPES[0];
     var mode = wkMode(modeKey);
     var run = mode.prepare ? mode.prepare(args || {}) : {};
     var st = { usedIds: new Set(), usedIngredientKeys: {}, prevCategoryBySlot: {}, categoryCountsBySlot: {}, grid: [] };
-    DAYS.forEach(function (day) {
+    ((args && args.days) || DAYS).forEach(function (day) {
       if (mode.skipDay && mode.skipDay(day, run)) return;
       scope.slots.forEach(function (slot, slotIndex) {
         var ctx = { day: day, slot: slot, slotIndex: slotIndex, scope: scope, state: st, run: run, isRegen: false };
@@ -1246,22 +1102,26 @@
     });
     return pick ? pick.recipe_id : null;
   }
-  // Commits a generated grid into the plan: replaces any existing meals in
-  // the scope's slots (any day), then adds the new 7-day grid. Meals in
-  // slots outside the scope (or unscheduled/slot-less) are left untouched,
-  // so a narrow scope like Dinner-only never disturbs Breakfast/Lunch.
-  function commitSmartWeek(grid, scopeSlots) {
+  // Commits a generated grid into the plan: replaces the meals still to cook in
+  // the scope's slots on the days the grid covers, then adds the grid. Meals in
+  // other slots, on days already past, or already logged stay as they are, so a
+  // narrow scope never disturbs the rest and a new draft never drops a dinner
+  // you have eaten.
+  function commitSmartWeek(grid, scopeSlots, days) {
     var p = loadPlan();
-    p.meals = p.meals.filter(function (m) { return scopeSlots.indexOf(m.slot) < 0; });
+    days = days || DAYS;
+    p.meals = p.meals.filter(function (m) {
+      return m.completed || scopeSlots.indexOf(m.slot) < 0 || (m.day && days.indexOf(m.day) < 0);
+    });
+    var kept = p.meals.length;
     grid.forEach(function (g) {
-      var serving = defaultServingFor(g.id);
-      p.meals.push(stampMeal(Object.assign(
-        { uid: newUid(), id: g.id, serving: serving, day: g.day, slot: g.slot },
-        mealSnapshot(g.id, serving)
-      )));
+      if (p.meals.some(function (m) { return m.completed && m.day === g.day && m.slot === g.slot; })) return;
+      p.meals.push(MCPlan.makeMeal(recipeById(g.id), g.id, { day: g.day, slot: g.slot }));
     });
     savePlan(p);
-    saveGroc(new Set());
+    // With meals kept, what is already in the cart stays ticked; grocTicked()
+    // opens any row the new meals need more of.
+    if (!kept) saveGroc(new Set());
   }
 
   /* ── Macro Smart Generator (msg* namespace) ───────────────────────────
@@ -1294,8 +1154,10 @@
     var cutoffKey = ymd((function () { var d = new Date(); d.setDate(d.getDate() - MACRO_TREND_LOOKBACK_DAYS); return d; })());
     var byDate = {};
     loadMacroHistory().forEach(function (e) {
-      if (!e.date || e.date < cutoffKey) return;
-      byDate[e.date] = (byDate[e.date] || 0) + (e.p || 0);
+      // Rows written before December 2026 carry the UTC day; the time is exact.
+      var day = (e.completedAt && ymd(new Date(e.completedAt))) || e.date;
+      if (!day || day < cutoffKey) return;
+      byDate[day] = (byDate[day] || 0) + (e.p || 0);
     });
     var dates = Object.keys(byDate);
     if (dates.length < MACRO_TREND_MIN_DAYS) return { bonus: 0, reason: null };
@@ -1314,7 +1176,7 @@
     return base + trainBonus + (trendBonus || 0);
   }
   function msgMacroFit(r) {
-    var mp = (r && r.macro_profiles && r.macro_profiles.serving_2) || {};
+    var mp = perServingMacroTier(r) || {};   // 102 of 189 dinner-able recipes author no serving_2
     return { kcal: mp.calories || 0, p: mp.protein_g || 0 };
   }
   function msgScoreCandidate(r, usedIds, budget) {
@@ -1404,8 +1266,7 @@
     return Math.abs(candVal - sourceVal) / Math.abs(sourceVal) <= tolerance;
   }
   function sreMacroWithinBand(source, candidate, tolerance) {
-    var sm = source.macro_profiles && source.macro_profiles.serving_2;
-    var cm = candidate.macro_profiles && candidate.macro_profiles.serving_2;
+    var sm = perServingMacroTier(source), cm = perServingMacroTier(candidate);
     if (!sm || !cm) return false;
     return sreWithinTolerance(sm.protein_g || 0, cm.protein_g || 0, tolerance) &&
            sreWithinTolerance(sm.carbs_g   || 0, cm.carbs_g   || 0, tolerance) &&
@@ -1454,20 +1315,12 @@
     pool.sort(function (a, b) { return sreExpressScore(b) - sreExpressScore(a); });
     return pool.slice(0, 3);
   }
-  // Swaps a meal's recipe in place (keeps day/slot/serving); resets
-  // completion since it's now literally a different dish. The grocery list
-  // and macro tally sync automatically on next render — both are always
-  // derived fresh from planMeals(), never cached.
+  // Swaps a meal's recipe in place (keeps day/slot/serving). A logged meal is
+  // un-logged everywhere first, since it's now a different dish; the grocery
+  // list and macro tally are derived fresh from planMeals(), never cached.
   function swapMeal(uid, newRecipeId) {
-    var p = loadPlan();
-    var m = p.meals.filter(function (x) { return x.uid === uid; })[0];
-    if (!m) return;
-    if (m.completed) unlogMealMacros(uid);
-    m.id = newRecipeId;
-    m.completed = false;
-    m.completedAt = null;
-    stampMeal(m);
-    savePlan(p);
+    MCPlan.swap(uid, recipeById(newRecipeId));
+    updateAppBadge();
   }
 
   /* ── Batch-prep day suggestion ─────────────────────────────────────────
@@ -1704,7 +1557,7 @@
   function relativeDays(iso) {
     var then = Date.parse(iso || "");
     if (isNaN(then)) return null;
-    var days = Math.floor((Date.now() - then) / 86400000);
+    var days = MCPlan.daysAgo(then);
     if (days <= 0) return "today";
     if (days === 1) return "yesterday";
     return days + " days ago";
@@ -1725,7 +1578,7 @@
   // Reuses Smart Week's own generator/commit (wkGenerateWeek/commitSmartWeek) —
   // this is a new *trigger* for that existing code (shown proactively instead of
   // waiting for a button tap), not a new generator. The grid is cached in
-  // homeAutoDraftGrid so Regenerate re-rolls it but a re-render (e.g. tab switch)
+  // homeAutoDraft so Regenerate re-rolls it but a re-render (e.g. tab switch)
   // doesn't silently swap the draft out from under the cook.
   // Dinners only (owner decision, 2026-12-08). The one-tap draft used the
   // planner's "all" scope — 21 meals and a ~160-row grocery list on a fresh
@@ -1733,8 +1586,13 @@
   // "Open planner" still adds breakfast/lunch with the scope chips.
   var AUTODRAFT_SCOPE = "dinner";
   function renderAutoDraftCard() {
-    if (!homeAutoDraftGrid) homeAutoDraftGrid = wkGenerateWeek(AUTODRAFT_SCOPE, "balanced").grid;
-    var grid = homeAutoDraftGrid;
+    var week = MCPlan.newPlanWeek(), days = MCPlan.daysLeft(week), ahead = week > MCPlan.mondayOf();
+    var key = week + days[0];        // a draft left open past midnight is drawn again
+    function draft() { homeAutoDraft = { key: key, grid: wkGenerateWeek(AUTODRAFT_SCOPE, "balanced", { days: days }).grid }; }
+    if (!homeAutoDraft || homeAutoDraft.key !== key) draft();
+    var grid = homeAutoDraft.grid;
+    var when = ahead ? "Next week · " + MCPlan.weekLabel(week)
+      : days.length === 7 ? "This Week" : "This Week · " + (days.length > 1 ? DAY_LONG[days[0]] + " to Sunday" : "Sunday");
     var mealCount = grid.length;
     var recipeCount = Array.from(new Set(grid.map(function (g) { return g.id; }))).length;
 
@@ -1742,7 +1600,7 @@
     // look; .autodraft-card keeps its button styles.
     var card = el("div", "home-hero-card planner-hero autodraft-card");
     card.innerHTML =
-      '<p class="home-hero-eyebrow">This Week</p>' +
+      '<p class="home-hero-eyebrow">' + esc(when) + "</p>" +
       '<h2 class="home-hero-title">✨ Your week, drafted</h2>' +
       '<p class="home-hero-text">' +
         esc(mealCount + (mealCount === 1 ? " dinner" : " dinners") + " across " +
@@ -1751,25 +1609,25 @@
       "</p>";
 
     var actions = el("div", "autodraft-actions");
-    var use = el("button", "autodraft-use", "Use this week");
+    var use = el("button", "autodraft-use", ahead ? "Use for next week" : "Use this week");
     use.type = "button";
     use.addEventListener("click", function () {
       var scope = SMART_SCOPES.filter(function (s) { return s.key === AUTODRAFT_SCOPE; })[0];
-      commitSmartWeek(grid, scope.slots);
-      homeAutoDraftGrid = null;
+      commitSmartWeek(grid, scope.slots, days);
+      homeAutoDraft = null;
       renderHome();
     });
     var regen = el("button", "autodraft-regen", "🔀 Regenerate");
     regen.type = "button";
     regen.addEventListener("click", function () {
-      homeAutoDraftGrid = wkGenerateWeek(AUTODRAFT_SCOPE, "balanced").grid;
+      draft();
       renderHome();
     });
     var not = el("button", "autodraft-dismiss", "Not now");
     not.type = "button";
     not.addEventListener("click", function () {
       dismissAutoDraft();
-      homeAutoDraftGrid = null;
+      homeAutoDraft = null;
       renderHome();
     });
     actions.appendChild(use);
@@ -1891,7 +1749,7 @@
      actually scheduled for today; an empty week is already covered by the
      hero/auto-draft card. */
   function todayDayCode() {
-    return DAYS[(new Date().getDay() + 6) % 7];   // JS getDay(): Sun=0..Sat=6
+    return MCPlan.dayCode();
   }
   // The empty-plan hero used to read the same at 7am Monday and 9pm Friday —
   // varying it by day-of-week/time-of-day signals the app "knows" the
@@ -1940,8 +1798,7 @@
   // needed. Purely client-side and degrades silently where unsupported.
   function updateAppBadge() {
     if (!(navigator.setAppBadge || navigator.clearAppBadge)) return;
-    var code = todayDayCode();
-    var unlogged = planMeals().filter(function (m) { return m.day === code && !m.completed; }).length;
+    var unlogged = todaysPlanMeals().filter(function (m) { return !m.completed; }).length;
     try {
       if (unlogged > 0 && navigator.setAppBadge) navigator.setAppBadge(unlogged);
       else if (navigator.clearAppBadge) navigator.clearAppBadge();
@@ -1955,7 +1812,7 @@
     if (!window.MCBridge) return null;
     var w = MCBridge.todaysWorkout();
     if (w.trainedToday) return "🏋️ Trained today";
-    if (w.streak >= 1) return "🔥 " + w.streak + "-day training streak";
+    if (w.streak >= 1) return "🔥 " + w.streak + "-" + (w.streakUnit || "day") + " training streak";
     return null;
   }
   /* ── Your kitchen (Pillar G2, owner decision 2026-12-08) ──────────────
@@ -2028,13 +1885,13 @@
     stat(s.cooks30, "cooked · 30 days");
     stat(s.recipesAll, s.recipesAll === 1 ? "recipe made" : "recipes made");
     if (s.trainDays30) stat(s.refuelled30 + "/" + s.trainDays30, "training days refuelled");
-    else stat(s.weeksSaved, s.weeksSaved === 1 ? "week saved" : "weeks saved");
+    else stat(s.weeksSaved, s.weeksSaved === 1 ? "past week" : "past weeks");
     card.appendChild(grid);
     var topR = s.top && recipeById(s.top.id);
     if (topR && s.top.n > 1) {
       card.appendChild(el("p", "kitchen-top", "Most made: " + esc(topR.title) + " · " + s.top.n + "×"));
     }
-    card.appendChild(el("p", "kitchen-note", "Counted on this device only — nothing is sent anywhere."));
+    card.appendChild(el("p", "kitchen-note", "Counted from your own log. It stays on this device, and in your account if you sign in."));
     box.appendChild(card);
     return box;
   }
@@ -2053,8 +1910,7 @@
     return !!(window.MCBridge && MCBridge.todaysWorkout().trainedToday);
   }
   function refuelEligible() {
-    var code = todayDayCode();
-    return !planMeals().some(function (m) { return m.day === code && m.slot === "Dinner"; });
+    return !todaysPlanMeals().some(function (m) { return m.slot === "Dinner"; });
   }
   // Protein still to eat today, from the shared tracker's goal and log.
   // null when no goal is set — the pick then targets a solid dinner portion.
@@ -2065,12 +1921,25 @@
     var t = MCTrackerStore.totalsOf(MCTrackerStore.entriesFor(MCTrackerStore.todayKey()));
     return Math.round(g.p - (t.p || 0));
   }
+  // Protein in today's planned meals that aren't logged yet (owner decision
+  // 2026-12-25): dinner is sized to what is left once those are eaten.
+  function proteinStillPlanned() {
+    var open = todaysPlanMeals().filter(function (m) { return !m.completed; }), p = 0, slots = [];
+    open.forEach(function (m) {
+      var mac = MCPlan.macrosOf(recipeById(m.id), m.serving);
+      if (!mac || !mac.p) return;
+      p += mac.p;
+      var s = (m.slot || "meals").toLowerCase();
+      if (slots.indexOf(s) < 0) slots.push(s);
+    });
+    return { p: p, what: slots.indexOf("meals") >= 0 ? "meals" : slots.join(" and ") };
+  }
   var REFUEL_MIN_P = 30, REFUEL_MAX_P = 60, REFUEL_DEFAULT_P = 45;
   function refuelShortlist(proteinLeft) {
     var target = proteinLeft == null ? REFUEL_DEFAULT_P
       : Math.max(REFUEL_MIN_P, Math.min(REFUEL_MAX_P, proteinLeft));
     var pool = mealEligibleRecipes("Dinner").map(function (r) {
-      var m = macrosFromTier(perServingMacroTier(r));
+      var m = MCPlan.macrosOf(r);
       return m && m.p ? { r: r, m: m } : null;
     }).filter(Boolean);
     // Something cooked this week reads as a repeat — skip it if that leaves any.
@@ -2088,13 +1957,15 @@
     for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
     return h;
   }
-  function refuelReason(proteinLeft, pick) {
+  function refuelReason(proteinLeft, pick, planned) {
     if (proteinLeft == null) return pick.m.p + " g protein a serving · set a protein goal in Tracker to size this to your day";
-    if (proteinLeft <= 0) return "Protein goal met today · " + pick.m.p + " g protein, " + pick.m.kcal + " kcal a serving";
-    return proteinLeft + " g protein left today · this has " + pick.m.p + " g";
+    var after = planned && planned.p ? " after your planned " + planned.what : "";
+    if (proteinLeft <= 0) return "Protein goal met today" + after + " · " + pick.m.p + " g protein, " + pick.m.kcal + " kcal a serving";
+    return proteinLeft + " g protein left " + (after ? after.slice(1) : "today") + " · this has " + pick.m.p + " g";
   }
   function renderRefuelBlock() {
-    var left = proteinLeftToday();
+    var left = proteinLeftToday(), planned = proteinStillPlanned();
+    if (left != null) left -= planned.p;
     var list = refuelShortlist(left);
     if (!list.length) return null;
     var pick = list[(daySeed() + refuelOffset) % list.length];
@@ -2106,15 +1977,23 @@
     var title = el("a", "refuel-title", esc(r.title));
     title.href = "recipe.html?id=" + encodeURIComponent(r.recipe_id);
     box.appendChild(title);
-    box.appendChild(el("p", "refuel-reason", esc(refuelReason(left, pick))));
+    box.appendChild(el("p", "refuel-reason", esc(refuelReason(left, pick, planned))));
 
     var actions = el("div", "refuel-actions");
-    var add = el("button", "refuel-add", "Add to tonight");
-    add.type = "button";
-    add.addEventListener("click", function () {
-      if (addMeal(r.recipe_id, { day: code, slot: "Dinner" })) renderHome();
-    });
-    actions.appendChild(add);
+    if (planIsAhead()) {
+      // The plan is next week's, and its days are next week's days: tonight's
+      // dinner can't go on it. Cooked it, on the recipe, logs it.
+      var see = el("a", "refuel-add", "Open recipe");
+      see.href = title.href;
+      actions.appendChild(see);
+    } else {
+      var add = el("button", "refuel-add", "Add to tonight");
+      add.type = "button";
+      add.addEventListener("click", function () {
+        if (addMeal(r.recipe_id, { day: code, slot: "Dinner", tonight: true })) renderHome();
+      });
+      actions.appendChild(add);
+    }
     if (list.length > 1) {
       var another = el("button", "refuel-another", "Show another");
       another.type = "button";
@@ -2127,7 +2006,7 @@
 
   function renderTodayCard() {
     var code = todayDayCode();
-    var todays = planMeals().filter(function (m) { return m.day === code; });
+    var todays = todaysPlanMeals();
     var workoutBadge = todayWorkoutBadge();
     // G5: renders every day. The pick answers tonight when nothing's planned.
     var refuel = refuelEligible() ? renderRefuelBlock() : null;
@@ -2182,7 +2061,7 @@
         logBtn.addEventListener("click", function () {
           var before = todayTotalsSnapshot();
           toggleMealCompleted(m.uid);
-          celebrateMealLogged(before);
+          celebrateMealLogged(before, m.uid);
           renderHome();
         });
         row.appendChild(logBtn);
@@ -2390,7 +2269,7 @@
     } else {
       hc = el("div", "home-hero-card planner-hero");
       hc.innerHTML =
-        '<p class="home-hero-eyebrow">This Week</p>' +
+        '<p class="home-hero-eyebrow">' + (planIsAhead() ? "Next week · " + esc(MCPlan.weekLabel(planWeekKey())) : "This Week") + "</p>" +
         '<h2 class="home-hero-title">' +
           (planned ? mealCount + (mealCount === 1 ? " meal planned" : " meals planned")
                    : "Plan your week") + "</h2>" +
@@ -3098,7 +2977,7 @@
       b.setAttribute("aria-label", n + " servings");
       b.addEventListener("click", function (e) {
         e.preventDefault(); e.stopPropagation();
-        if (m.serving !== n) { updateMeal(m.uid, { serving: n }); refresh(); }
+        if (m.serving !== n) { updateMeal(m.uid, n > m.serving ? { serving: n, addedAt: Date.now() } : { serving: n }); refresh(); }
       });
       wrap.appendChild(b);
     });
@@ -3111,9 +2990,10 @@
     b.addEventListener("click", function (e) {
       e.preventDefault(); e.stopPropagation();
       var r = recipeById(m.id);
+      var week = loadPlan().weekOf;
       removeMeal(m.uid); refresh();
       plannerToast((r ? r.title : "Meal") + " removed", "Undo", function () {
-        restoreMeal(m); refresh();
+        restoreMeal(m, week); refresh();
       });
     });
     return b;
@@ -3152,7 +3032,7 @@
       var completing = !m.completed;
       var before = completing ? todayTotalsSnapshot() : null;
       var weekJustFinished = toggleMealCompleted(m.uid);
-      if (completing) celebrateMealLogged(before);
+      if (completing) celebrateMealLogged(before, m.uid);
       refresh();
       if (weekJustFinished) openSaveWeekPrompt();
     });
@@ -3230,7 +3110,16 @@
     body.appendChild(wrap);
   }
 
+  // "Dec 21": a plan is for real dates, so its days say which.
+  function dayDate(week, code) {
+    return fmtShort(MCPlan.addDays(week, DAYS.indexOf(code)));
+  }
+  function fmtShort(key) {
+    var p = key.split("-");
+    return new Date(+p[0], +p[1] - 1, +p[2], 12).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  }
   function renderPlanSchedule(body, meals) {
+    var week = planWeekKey();
     var unsched = meals.filter(function (m) { return !m.day || !m.slot; });
     if (unsched.length) {
       var tray = el("div", "plan-tray");
@@ -3244,7 +3133,7 @@
 
     DAYS.forEach(function (d) {
       var dayBlock = el("div", "plan-day");
-      dayBlock.appendChild(el("div", "plan-day-head", esc(DAY_LONG[d])));
+      dayBlock.appendChild(el("div", "plan-day-head", esc(DAY_LONG[d] + " · " + dayDate(week, d))));
       SLOTS.forEach(function (slot) {
         var inSlot = meals.filter(function (m) { return m.day === d && m.slot === slot; });
         var slotEl = el("div", "plan-slot");
@@ -3272,7 +3161,8 @@
     var meals = planMeals();
     if (!meals.length) {
       body.appendChild(emptyState("🗓️",
-        "No meals planned yet.<br>Tap <b>Add a meal</b> to start building your week."));
+        "No meals planned yet.<br>Tap <b>Add a meal</b> to start building " +
+        (planWeekKey() > MCPlan.mondayOf() ? "next week, " + esc(MCPlan.weekLabel(planWeekKey())) + "." : "your week.")));
     } else if (plannerState.planView === "list") {
       renderPlanList(body, meals);
     } else {
@@ -3282,14 +3172,19 @@
     // The payoff of planning: a live count + one-tap jump straight to the
     // merged grocery list, so the list isn't a tab the cook has to discover.
     if (meals.length) {
-      var gcount = groceryItemCount();
+      // The count needs every planned recipe's ingredients. Until those load it
+      // is left out, never "0 grocery items".
+      var mealsText = meals.length + (meals.length === 1 ? " meal" : " meals");
+      var countsText = function () {
+        var n = groceryItemCount();
+        return mealsText + " · " + n + (n === 1 ? " grocery item" : " grocery items");
+      };
       var payoff = el("button", "plan-payoff");
       payoff.type = "button";
       payoff.innerHTML =
         '<span class="plan-payoff-info">' +
           '<span class="plan-payoff-counts">' +
-            meals.length + (meals.length === 1 ? " meal" : " meals") + " · " +
-            gcount + (gcount === 1 ? " grocery item" : " grocery items") +
+            (MCData.allReady() ? countsText() : mealsText) +
           "</span>" +
           '<span class="plan-payoff-sub">Your combined shopping list is ready</span>' +
         "</span>" +
@@ -3297,6 +3192,7 @@
       payoff.addEventListener("click", function () {
         plannerState.view = "grocery"; refresh(); window.scrollTo(0, 0);
       });
+      onDetailReady(function () { payoff.querySelector(".plan-payoff-counts").textContent = countsText(); });
       body.appendChild(payoff);
     }
 
@@ -3354,12 +3250,11 @@
           reuseBtn.type = "button";
           reuseBtn.addEventListener("click", function () {
             if (window.confirm("Replace this week with “" + week.label + "”?")) {
-              savePlan({ meals: week.meals.map(function (m) {
-                return stampMeal(Object.assign(
-                  { uid: newUid(), id: m.id, serving: m.serving, day: m.day || null, slot: m.slot || null },
-                  mealSnapshot(m.id, m.serving)
-                ));
-              }) });
+              var now = loadPlan();        // a running plan keeps its week
+              now.meals = week.meals.map(function (m) {
+                return MCPlan.makeMeal(recipeById(m.id), m.id, m);
+              });
+              savePlan(now);
               saveGroc(new Set());
               plannerState.historyOpen = false;
               refresh();
@@ -3586,7 +3481,7 @@
 
   function groceryRow(row, checked, opts) {
     opts = opts || {};
-    var isDone = checked.has(row.key);
+    var isDone = grocTicked(row, checked);
     var el2 = el("div", "check-row grocery-row" + (isDone ? " done" : "") +
       (opts.pantry ? " is-staple" : ""));
     // A pantry-footer row shows what's actually recorded on hand instead of
@@ -3605,7 +3500,13 @@
       "</span>";
     el2.addEventListener("click", function () {
       var set = loadGroc();
-      var nowDone = !set.has(row.key);
+      var nowDone = !el2.classList.contains("done");
+      if (nowDone && set.has(row.key) && window.MCSetLog) {
+        // Ticked before a later meal needed more: this tap is the newer tick.
+        var before = new Set(set);
+        before.delete(row.key);
+        MCSetLog.record("gro", before, set);
+      }
       if (nowDone) set.add(row.key); else set.delete(row.key);
       el2.classList.toggle("done", nowDone);
       saveGroc(set);
@@ -3746,7 +3647,7 @@
   function computeWeekMacros(meals) {
     var kcal = 0, p = 0, f = 0, c = 0;
     meals.forEach(function (meal) {
-      var macros = macrosFromTier(perServingMacroTier(recipeById(meal.id), meal.serving));
+      var macros = MCPlan.macrosOf(recipeById(meal.id), meal.serving);
       if (!macros) return;
       kcal += macros.kcal; p += macros.p; f += macros.f; c += macros.c;
     });
@@ -3754,14 +3655,15 @@
   }
 
   function renderMacroGoalsBar(totals, goals) {
-    var weekGoal = { kcal: goals.kcal * 7, p: goals.p * 7, f: goals.f * 7, c: goals.c * 7 };
+    var n = goals.meals;
     var card = el("div", "card macro-goals-card");
-    card.appendChild(el("p", "card-label", "Weekly nutrition · goals × 7 days"));
+    card.appendChild(el("p", "card-label", "Planned nutrition · " + n + (n === 1 ? " meal" : " meals")));
+    card.appendChild(el("p", "macro-foot", "Goal: a third of your day for each planned meal."));
     [
-      { label: "Calories", val: totals.kcal, goal: weekGoal.kcal, unit: "kcal" },
-      { label: "Protein",  val: totals.p,    goal: weekGoal.p,    unit: "g" },
-      { label: "Fat",      val: totals.f,    goal: weekGoal.f,    unit: "g" },
-      { label: "Carbs",    val: totals.c,    goal: weekGoal.c,    unit: "g" }
+      { label: "Calories", val: totals.kcal, goal: goals.kcal, unit: "kcal" },
+      { label: "Protein",  val: totals.p,    goal: goals.p,    unit: "g" },
+      { label: "Fat",      val: totals.f,    goal: goals.f,    unit: "g" },
+      { label: "Carbs",    val: totals.c,    goal: goals.c,    unit: "g" }
     ].forEach(function (row) {
       var pct = row.goal > 0 ? Math.min(100, Math.round(row.val / row.goal * 100)) : 0;
       var r = el("div", "macro-goal-row");
@@ -3792,7 +3694,7 @@
       var text = inp.value.trim();
       if (!text) return;
       var arr = loadCustom();
-      arr.push({ uid: newUid(), text: text, done: false });
+      arr.push({ uid: MCPlan.newUid(), text: text, done: false });
       saveCustom(arr);
       inp.value = "";
       var updated = customGrocSection();
@@ -3922,7 +3824,7 @@
 
       // C4: Macro goals bar — only when goals exist in MC Training's calculator
       var goals = loadMacroGoals();
-      if (goals) body.appendChild(renderMacroGoalsBar(computeWeekMacros(meals), goals));
+      if (goals) body.appendChild(renderMacroGoalsBar(computeWeekMacros(meals), MCPlan.goalShare(goals, meals)));
 
       body.appendChild(el("p", "macro-foot",
         "Quantities combine identical items across your planned meals. " +
@@ -3957,7 +3859,8 @@
       ? meals.length + (meals.length === 1 ? " meal" : " meals") +
         " · " + planRecipeIds().length + (planRecipeIds().length === 1 ? " recipe" : " recipes")
       : "Plan a week of meals";
-    s.appendChild(backTopBar("‹ Home", "This Week", sub, function () { setTab("home"); }));
+    if (meals.length) sub += " · " + MCPlan.weekLabel(planWeekKey());
+    s.appendChild(backTopBar("‹ Home", planIsAhead() ? "Next Week" : "This Week", sub, function () { setTab("home"); }));
 
     s.appendChild(segControl("planner-nav", [
       { value: "plan", label: "Plan" },
@@ -4214,11 +4117,13 @@
     // wholesale-regenerated (new scope/bias/Regenerate tap) — a single slot
     // edit shouldn't bring back a suggestion the cook just dismissed.
     var prepDismissed = false;
+    // The week being planned, and the days of it still ahead.
+    var week = planWeekKey(), days = MCPlan.daysLeft(week);
 
     function regenerate() {
       var res = (mode === "time")
-        ? wkGenerateWeek(scopeKey, "time", { dayBuckets: dayBuckets })
-        : wkGenerateWeek(scopeKey, (mode === "macro" && macroGoals) ? "macro" : "balanced");
+        ? wkGenerateWeek(scopeKey, "time", { dayBuckets: dayBuckets, days: days })
+        : wkGenerateWeek(scopeKey, (mode === "macro" && macroGoals) ? "macro" : "balanced", { days: days });
       grid = res.grid;
       scope = res.scope;
       prepDismissed = false;
@@ -4233,6 +4138,10 @@
     close.addEventListener("click", closePlanWeek);
     top.appendChild(close);
     ov.appendChild(top);
+    ov.appendChild(el("p", "smw-when", esc(week > MCPlan.mondayOf()
+      ? "Next week · " + MCPlan.weekLabel(week)
+      : (days.length === 7 ? "This week · " + MCPlan.weekLabel(week)
+        : "This week · " + (days.length > 1 ? "today to Sunday" : "today only. To plan next week, clear this week first.")))));
 
     // Bias chips — the whole point of C-05. Switching one regenerates in
     // place instead of sending the cook back out to a different button.
@@ -4402,7 +4311,7 @@
       confirm.type = "button";
       confirm.disabled = !grid.length;
       confirm.addEventListener("click", function () {
-        commitSmartWeek(grid, scope.slots);
+        commitSmartWeek(grid, scope.slots, days);
         closePlanWeek();
         plannerState.view = "plan";
         refresh();
@@ -4423,9 +4332,8 @@
   }
 
   /* ── Save Week Block prompt: fires on final-meal completion (see
-     completeToggle) or a day-7-elapsed check at app boot (see init()).
-     "Not now" sets day7Dismissed so the boot check won't re-nag for this
-     same plan; saving archives with either the tag-frequency name or a
+     completeToggle). "Not now" leaves it: Monday files the week by itself
+     (rolloverWeek). Saving archives with either the tag-frequency name or a
      custom override, then clears the plan like "Clear week" already does. */
   function closeSaveWeekPrompt() {
     var ov = document.querySelector(".swp-overlay");
@@ -4442,12 +4350,7 @@
     top.appendChild(el("div", "picker-title", "🎉 Save Week Block?"));
     var close = el("button", "picker-close", "Not now");
     close.type = "button";
-    close.addEventListener("click", function () {
-      var p = loadPlan();
-      p.day7Dismissed = true;
-      savePlan(p);
-      closeSaveWeekPrompt();
-    });
+    close.addEventListener("click", closeSaveWeekPrompt);
     top.appendChild(close);
     ov.appendChild(top);
 
@@ -5042,6 +4945,8 @@
     });
     if (tabTracker)  tabTracker.addEventListener("click",  function () { setTab("tracker"); });
 
+    MCPlan.onWriteFail = warnStorageFull;
+    rolloverWeek();     // before the first render: Monday opens on a new week
     setTab((location.hash || "#home").slice(1));
     updateAppBadge();   // corrects staleness from a day rollover while closed
 
@@ -5067,13 +4972,18 @@
       if (okAll) fireDetailReady();
     });
 
-    // Day-7 archive check: no background cron exists in a static PWA, so
-    // this is evaluated once per app open instead. Deferred a tick so the
-    // shell finishes its first paint before an overlay can appear on top.
-    setTimeout(function () {
-      var p = loadPlan();
-      if (shouldPromptDay7(p)) openSaveWeekPrompt();
-    }, 0);
+    // An app left open crosses midnight, and Monday, without a reload.
+    var shownDay = MCPlan.dayKey();
+    function dayTick() {
+      if (MCPlan.dayKey() === shownDay || document.body.classList.contains("picking")) return;
+      shownDay = MCPlan.dayKey();
+      rolloverWeek();
+      updateAppBadge();
+      if (activeScreen() === "home") renderHome();
+      else if (activeScreen() === "planner") renderPlanner();
+    }
+    document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") dayTick(); });
+    setInterval(dayTick, 60000);
 
     // Web Share Target (runtime-invisibles audit, delight opportunity 1):
     // manifest.json registers this page as a share target, so a recipe link

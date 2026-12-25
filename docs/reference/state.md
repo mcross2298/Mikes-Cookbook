@@ -26,7 +26,7 @@ JSON-serialize directly — this was a real bug; keep the pattern).
   `mc-sync.js`'s `reconcileSetStores()` subtracts it from the three unions
   after every pull, before `push()`, so the removal travels outward instead of
   only being applied locally. Entries past 90 days are pruned.
-  **Fleet audit C-S3-002 (2026-12-12)** adds five record kinds to the same log:
+  **Fleet audit C-S3-002 (2026-12-12)** adds five record kinds (a sixth, `mh` for `:mealplan:macrohistory`, came 2026-12-25) to the same log:
   `meal` (`:mealplan` meals by `uid`), `cus` (`:mealplan:custom` by `uid`),
   `urc` (`:userrecipes` by `recipe_id`), `his` (`:mealplan:history` by
   `savedAt`) and `ck` (`:cooked`, `<recipe_id>|<at>`). These are written by
@@ -50,7 +50,11 @@ JSON-serialize directly — this was a real bug; keep the pattern).
   Synced via `mapByTs` (per-key last-write-wins). Wired into the This Week
   planner's grocery list — see `mc-pantry.js`'s row for the comparison
   engine it feeds and `cookbook-home.js`'s row for the UI.
-- `mc-cookbook:mealplan` — the This Week planner `{ meals: [...] }`. Each meal is
+- `mc-cookbook:mealplan` — the This Week planner
+  `{ meals: [...], startedAt, weekOf }`. `weekOf` is the Monday the plan is for
+  (`mc-plan.js`, 2026-12-25); a plan saved before it existed is dated from its
+  own timestamps by `MCPlan.weekOf()`. On the Monday after, `rollover()` files
+  it in `:history` and starts an empty one. Each meal is
   `{uid, id, serving, day, slot, completed, completedAt}` plus, since roadmap B1,
   a denormalized `{title, icon, macros}` snapshot from `mealSnapshot(id, serving)`
   — added by every meal-creation path (`addMeal`, `commitSmartWeek`, the
@@ -64,8 +68,15 @@ JSON-serialize directly — this was a real bug; keep the pattern).
   as they always did — see the `mc-sync.js` row above.
 - `mc-cookbook:mealplan:grocery` — checked grocery merge-keys for the plan.
   Un-checking propagates across devices via `:setlog` as of the re-audit.
-- `mc-cookbook:mealplan:history` — saved/archived week blocks.
+- `mc-cookbook:mealplan:history` — saved/archived week blocks, 12 at most. A
+  week the rollover filed carries `weekOf` and `auto: true`, and a `savedAt`
+  worked out from the week, so two phones file one entry; those go first when
+  the list is full.
 - `mc-cookbook:mealplan:custom` — ad-hoc (non-recipe) planner line items.
+- `mc-cookbook-sync-base` — `{ u, ids: { <kind>: [id] } }`, device-local, never
+  synced, outside the prefix so no backup carries it, and dropped on a restore.
+  The record ids the account last held, so `mc-sync.js` can tell a removal made
+  before the app was closed from a record another phone added.
 - `mc-cookbook:mealplan:macrohistory` — macro history feeding Smart Week's
   Macro Smart Generator and cook-log awareness.
 - `mc_macros_v1` — the macro tracker's whole state (goals, logged food/hour,

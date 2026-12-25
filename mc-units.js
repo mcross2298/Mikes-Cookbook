@@ -143,7 +143,7 @@
      cooking measurement ("1 medium onion" vs "1 tbsp diced onion"). These are
      the words DENSITY looks up, and — for an item DENSITY has no entry for —
      the words a fallback still safely merges on pure count (see below). ── */
-  var COUNT_WORDS = { "": 1, "whole": 1, "small": 1, "medium": 1, "large": 1, "each": 1 };
+  var COUNT_WORDS = { "": 1, "whole": 1, "small": 1, "medium": 1, "large": 1, "each": 1, "pepper": 1 };
   function isCountWord(u) { return Object.prototype.hasOwnProperty.call(COUNT_WORDS, u); }
 
   /* ── DENSITY: curated average whole-item weights, grams per one unit ─────

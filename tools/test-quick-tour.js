@@ -176,7 +176,7 @@ function addTappable(label, origin) {
 });
 // (d) the planner hero card — not a module, but the biggest tap target on Home.
 {
-  const m = HOME_JS.match(/home-hero-eyebrow">([^<]+)</);
+  const m = HOME_JS.match(/home-hero-eyebrow">' \+ \(planIsAhead\(\)[^\n]*: "([^"]+)"\)/);
   if (m) addTappable(m[1], 'hero card');
 }
 

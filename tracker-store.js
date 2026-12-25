@@ -117,11 +117,13 @@
 
   // ---- add / edit / remove -------------------------------------------------
   // `slotMs` decides the day bucket + the timeline hour. Returns the new entry.
-  function addEntry(entry, slotMs) {
+  // `id` is for a planned meal (mc-plan.js): two phones that logged the same
+  // dinner write the same id, so the sync keeps one entry.
+  function addEntry(entry, slotMs, id) {
     var slot = (typeof slotMs === "number") ? slotMs : Date.now();
     var dk = keyFromDate(new Date(slot));
     var obj = read(), day = getDay(obj, dk);
-    entry.id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    entry.id = id || Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     entry.ts = Date.now();
     entry.at = slot;
     day.entries.push(entry);

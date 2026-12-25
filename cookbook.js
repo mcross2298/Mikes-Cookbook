@@ -310,38 +310,10 @@
   function toggleFav(id) { return MCFav.toggle(id); }
 
   /* ── This Week planner (shared store with cookbook-home.js) ────────
-     recipe.html doesn't load cookbook-home.js, so this mirrors just enough
-     of its addMeal() shape ({uid,id,serving,day,slot,completed,completedAt}
-     in mc-cookbook:mealplan) to add a recipe from the detail page without
-     scheduling it to a day — the planner's own "Add a meal" flow still owns
-     day/slot assignment. */
-  var PLAN_KEY = "mc-cookbook:mealplan";
+     mc-plan.js adds the meal, for every page. It goes on unscheduled: the
+     planner's own "Add a meal" flow owns the day and the slot. */
   function addToPlan(r, serving) {
-    var p;
-    try { p = JSON.parse(localStorage.getItem(PLAN_KEY) || "null"); } catch (e) { p = null; }
-    if (!p || !Array.isArray(p.meals)) p = { meals: [] };
-    p.meals.push({
-      uid: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
-      id: r.recipe_id,
-      serving: serving || nativeServing(r),
-      day: null, slot: null,
-      completed: false, completedAt: null,
-      // Matches cookbook-home.js's stampMeal() — mc-sync.js's
-      // mergeMealsByUid() needs this to resolve a cross-device edit to the
-      // same meal. See that function's comment.
-      mts: Date.now()
-    });
-    try {
-      localStorage.setItem(PLAN_KEY, JSON.stringify(p));
-      return true;
-    } catch (e) {
-      // A full quota used to fail here with no sign anything went wrong: the
-      // button still flipped to "Added" and the toast still said so, while
-      // the plan itself never changed (audit C-12's fix never reached this
-      // write path). The caller checks this return value now.
-      warnStorageFull();
-      return false;
-    }
+    return !!MCPlan.add(r, { serving: serving || nativeServing(r) });   // a full quota warns through onWriteFail
   }
 
   /* ── Persistence ──────────────────────────────────────────────────── */
@@ -403,13 +375,16 @@
     catch (e) { return false; }      // QuotaExceededError → caller recovers
   }
   function normalizeEntry(e) {
-    return (typeof e === "string") ? { at: e, photo: null }
-                                   : { at: e && e.at, photo: (e && e.photo) || null };
+    var out = (typeof e === "string") ? { at: e, photo: null }
+                                      : { at: e && e.at, photo: (e && e.photo) || null };
+    if (e && e.meal) out.meal = e.meal;      // the planned meal it logged (mc-plan.js)
+    return out;
   }
   function cookedEntries(id) {
     var list = loadCooked()[id];
     if (!Array.isArray(list)) return [];
-    return list.map(normalizeEntry).filter(function (e) { return e.at; });
+    return list.map(normalizeEntry).filter(function (e) { return e.at; })
+      .sort(function (a, b) { return a.at < b.at ? -1 : a.at > b.at ? 1 : 0; });   // a late tick or a sync can arrive out of order
   }
   function logCooked(id) {
     var map = loadCooked();
@@ -432,13 +407,14 @@
     // blob nothing will ever reference again. Harmless to call when there
     // was no photo; a delete on a missing id is already a no-op there.
     if (window.MCPhotos) MCPhotos.removeCookPhoto(id, at);
+    MCPlan.cookRemoved(id, at);      // a planned meal it had ticked opens again
   }
 
   // Relative + absolute date strings for the log.
   function relTime(iso) {
     var then = Date.parse(iso || "");
     if (isNaN(then)) return "";
-    var days = Math.floor((Date.now() - then) / 86400000);
+    var days = MCPlan.daysAgo(then);      // calendar days: last night is yesterday
     if (days <= 0) return "today";
     if (days === 1) return "yesterday";
     if (days < 7) return days + " days ago";
@@ -898,7 +874,7 @@
       planBtn.classList.add("added");
       planBtn.textContent = "✓";
       pop(planBtn);
-      toast("Added to This Week — open the Planner to schedule it");
+      toast("Added to " + MCPlan.planName() + " — open the Planner to schedule it");
       clearTimeout(planBtnTimer);
       planBtnTimer = setTimeout(function () {
         planBtn.classList.remove("added");
@@ -1147,10 +1123,18 @@
         "Tap below the first time you make this — build a little history (and snap a photo)."));
     }
 
-    var btn = el("button", "cook-log-btn", "🍳 Cooked it");
+    // On today's plan and not logged yet: this is that meal, so one tap ticks
+    // it, logs the cook and puts a serving in the Tracker (owner decision
+    // 2026-12-25). Not planned today: it only writes the cook log, as before.
+    var planned = MCPlan.plannedToday(r.recipe_id)[0];
+    var btn = el("button", "cook-log-btn", planned && planned.completed ? "🍳 Cooked it again" : "🍳 Cooked it");
     btn.type = "button";
     btn.addEventListener("click", function () {
-      logCooked(r.recipe_id);
+      var m = MCPlan.plannedToday(r.recipe_id)[0];
+      if (m && !m.completed) {
+        MCPlan.complete(m.uid, r);
+        toast("Logged today’s " + (m.slot || "meal").toLowerCase() + (MCPlan.macrosOf(r) ? " · on your plan and in the Tracker" : " on your plan"));
+      } else logCooked(r.recipe_id);
       renderMacros(r);
     });
     card.appendChild(btn);
@@ -1967,6 +1951,7 @@
     // A full quota shouldn't silently swallow a heart or a timer (audit
     // VOC/VOA wave 7 — see warnStorageFull() above).
     MCFav.onWriteFail = warnStorageFull;
+    MCPlan.onWriteFail = warnStorageFull;
     if (window.MCSetLog) MCSetLog.onWriteFail = warnStorageFull;
     if (window.MCPhotos) MCPhotos.onWriteFail = warnStorageFull;
     MCTimers.onWriteFail = warnStorageFull;

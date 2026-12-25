@@ -42,6 +42,16 @@
     setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, 300);
   }
 
+  // Would a reload right now throw away something the cook is in the middle of?
+  // Asked by the update reload below and by mc-sync.js's.
+  window.MC_BUSY = function () {
+    var b = document.body, a = document.activeElement;
+    if (!b) return false;
+    if (b.classList.contains("cooking") || b.classList.contains("picking")) return true;
+    if (document.querySelector(".acct-overlay, .ckt-overlay, .ckr-ov, .bc-overlay")) return true;
+    return !!(a && /^(INPUT|TEXTAREA)$/.test(a.tagName) && a.value);
+  };
+
   window.addEventListener("load", function () {
     // No controller on the very first visit; used to tell first-install from update.
     var hadController = !!navigator.serviceWorker.controller;
@@ -66,15 +76,13 @@
     // A deploy landing while a cook is mid-recipe (cookbook.js's Cooking
     // Mode, body.cooking) would otherwise reload the page out from under
     // them — wake lock released, voice control stopped, dropped back on the
-    // Overview tab with wet hands. Cooking Mode is the one state on this
-    // page worth protecting; everything else (a scroll position, an open
-    // menu) is fine to lose to an update reload same as before. Deferred
-    // reloads flush on the next visibilitychange, by which point Cooking
-    // Mode's own exitCook() has already cleared the class if the cook left.
+    // Overview tab with wet hands. The same goes for a sheet that is open or a
+    // field with something typed in it (#217: a half-typed recipe was lost).
+    // A scroll position is still fine to lose. A held reload is applied as
+    // soon as the cook is done: on mc:cookingchange, on returning to the app,
+    // and once a second while one is waiting.
     var reloadPending = false;
-    function shouldDeferReload() {
-      return document.body && document.body.classList.contains("cooking");
-    }
+    function shouldDeferReload() { return window.MC_BUSY(); }
     function reloadNow() {
       if (reloading) return;
       reloading = true;
@@ -103,7 +111,11 @@
       // An accepted update took control — reload once to pick it up, unless
       // Cooking Mode is active right now.
       if (reloading) return;
-      if (shouldDeferReload()) { reloadPending = true; return; }
+      if (shouldDeferReload()) {
+        reloadPending = true;
+        setInterval(function () { if (!shouldDeferReload()) reloadNow(); }, 1000);
+        return;
+      }
       reloadNow();
     });
   });

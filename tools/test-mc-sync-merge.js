@@ -63,9 +63,24 @@ async function loadSyncCycle(remoteRows, throwOnKeys, initialStore) {
         select: function () {
           return { eq: function () { return Promise.resolve({ data: remoteRows, error: null }); } };
         },
+        // putRow(): insert when the row is new, else update only if the row
+        // still carries the stamp this device read.
         upsert: function (row) {
-          pushedOps.push(row);
-          return Promise.resolve({ error: null });
+          return { select: function () { pushedOps.push(row); return Promise.resolve({ data: [{ store_key: row.store_key }], error: null }); } };
+        },
+        update: function (patch) {
+          const where = {};
+          const q = {
+            eq: function (k, v) { where[k] = v; return q; },
+            select: function () {
+              const row = remoteRows.find((r) => r.store_key === where.store_key);
+              if (!row || row.updated_at !== where.updated_at) return Promise.resolve({ data: [], error: null });
+              row.updated_at = patch.updated_at;
+              pushedOps.push(Object.assign({ store_key: where.store_key }, patch));
+              return Promise.resolve({ data: [{ store_key: where.store_key }], error: null });
+            }
+          };
+          return q;
         }
       };
     }
@@ -447,6 +462,44 @@ ok('module.exports captured all 9 merge fns', !!(M && M.mergeMacros && M.mergeAr
     // Adding back an id the log says is off wins over the old removal.
     const edits = phone.M.inferRemovals('urc', [], [recipes[0]], { 'urc:my-pie': { on: 0, ts: 1 } }, 5);
     ok('C-S3-002: re-adding a deleted recipe records it as back on', edits['urc:my-pie'] && edits['urc:my-pie'].on === 1);
+  }
+
+  // Value stream audit, December 2026.
+  {
+    const S = (o) => JSON.stringify(o);
+    const A = { meals: [{ uid: 'a', mts: 1 }], startedAt: '2026-12-15T00:00:00Z', weekOf: '2026-12-14' };
+    const B = { meals: [{ uid: 'b', mts: 1 }], startedAt: '2026-12-14T00:00:00Z', weekOf: '2026-12-14' };
+    const C = { meals: [{ uid: 'c', mts: 1 }], weekOf: '2026-12-21' };
+    const ab = M.mergePlan(A, B);
+    ok('plan: the same week unions, and keeps its week and first start', S([ab.meals.map((m) => m.uid), ab.weekOf, ab.startedAt]) === S([['a', 'b'], '2026-12-14', '2026-12-14T00:00:00Z']));
+    ok('plan: two weeks never mix; the later one stands', S(M.mergePlan(A, C)) === S(C) && S(M.mergePlan(C, A)) === S(C));
+    ok('plan: a phone on the older app takes the dated week', M.mergePlan({ meals: [{ uid: 'a' }] }, B).weekOf === '2026-12-14');
+    const wk = (meals, groc, auto) => ({ savedAt: '2026-12-20T12:00:00.000Z', label: 'x', meals: meals, grocery: groc, auto: auto });
+    const h = M.mergeHistoryBySavedAt([wk([{ uid: 'a', mts: 1 }], ['x'], true)], [wk([{ uid: 'a', mts: 2, completed: true }, { uid: 'b' }], ['y'], true)]);
+    ok('history: one week filed on two phones is one entry with both phones\' meals', h.length === 1 && h[0].meals.length === 2 && h[0].meals[0].completed === true && h[0].grocery.length === 2);
+    const ck = M.mergeCookedByRecipe({ r: [{ at: '2', photo: null, meal: 'a' }, { at: '9' }] }, { r: [{ at: '1', photo: null, meal: 'a' }] });
+    ok('cooked: one planned meal logged twice is one cook', S(ck.r.map((e) => e.at)) === S(['9', '1']));
+    const pic = M.mergeCookedByRecipe({ r: [{ at: '2', photo: true, meal: 'a' }] }, { r: [{ at: '1', photo: null, meal: 'a' }] });
+    ok('cooked: the entry with a photo is the one kept', pic.r.length === 1 && pic.r[0].at === '2');
+    ok('sameData ignores key order, not content', M.sameData('{"a":1,"b":[{"x":1,"y":2}]}', '{"b":[{"y":2,"x":1}],"a":1}') && !M.sameData('{"a":1}', '{"a":2}'));
+
+    // A row another phone wrote since this one read it is not overwritten.
+    const rows = [{ store_key: 'mc-cookbook:mealplan', data: { meals: [{ uid: 'a', mts: 1 }], weekOf: '2026-12-14' }, updated_at: 't1' }];
+    const p = await loadSyncCycle(rows, [], {});
+    rows[0].data = { meals: [{ uid: 'a', mts: 5, completed: true }], weekOf: '2026-12-14' }; rows[0].updated_at = 't2';
+    p.pushedOps.length = 0;
+    p.store['mc-cookbook:mealplan'] = S({ meals: [{ uid: 'a', mts: 1 }, { uid: 'z', mts: 4 }], weekOf: '2026-12-14' });
+    await p.M.push();
+    const last = p.pushedOps.filter((o) => o.store_key === 'mc-cookbook:mealplan').pop();
+    ok('push: a lost row is read again, merged and sent', !!last && last.data.meals.length === 2 && last.data.meals[0].completed === true);
+
+    // Removed with no signal, then the app is closed.
+    const held = { 'mc-cookbook:mealplan:custom': S([{ uid: 'c2' }]), 'mc-cookbook-sync-base': S({ u: 'u1', ids: { cus: ['c1', 'c2'] } }) };
+    const cloud = [{ store_key: 'mc-cookbook:mealplan:custom', data: [{ uid: 'c1' }, { uid: 'c2' }], updated_at: 't1' }];
+    const q = await loadSyncCycle(cloud, [], held);
+    ok('a removal made before the app closed is still a removal', S(JSON.parse(q.store['mc-cookbook:mealplan:custom']).map((c) => c.uid)) === '["c2"]');
+    const other = await loadSyncCycle(cloud, [], Object.assign({}, held, { 'mc-cookbook-sync-base': S({ u: 'someone-else', ids: { cus: ['c1', 'c2'] } }) }));
+    ok('another account\'s list is never read as removals', JSON.parse(other.store['mc-cookbook:mealplan:custom']).length === 2);
   }
 
   if (fail) { console.error(`\ntest-mc-sync-merge: ${pass} passed, ${fail} FAILED`); process.exit(1); }
