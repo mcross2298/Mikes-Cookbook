@@ -22,6 +22,11 @@ rolling draft PR (`claude/ci-decision-log`).
 - YYYY-MM-DD — #<issue> <title> — APPROVED | REJECTED | DEFERRED — <owner's reason>
 -->
 
+- 2026-12-25 — #217 CI idea: an app update never throws away a recipe you are typing — APPROVED (shipped) — no reason given
+- 2026-12-09 — #181 Sign-in parity: email-code sign-in like MC Training — APPROVED (shipped) — no reason given
+- 2026-12-09 — #182 Grocery: 'Garlic' and 'Garlic cloves' merge as separate rows — APPROVED (shipped) — "rows that show a volume next to a weight for the same item stay as written"
+- 2026-12-09 — #186 One-tap draft leans on 8 soups: 25 distinct dinners across 40 drafts — APPROVED (shipped) — no reason given
+- 2026-12-09 — #171 CI idea: Home is usable sooner on a cook's first visit over a weak signal — APPROVED (shipped) — no reason given (replaces the 2026-12-08 deferral)
 - 2026-12-08 — (audit round 3, no issue) Today leads Home every day (G5) — APPROVED — the daily reason to open the app: today's meals, or one pick for tonight sized to the protein left.
 - 2026-12-08 — (audit round 3, no issue) Trim Home + rewrite its stated purpose (G6) — APPROVED — the draft folds into This Week; the header says "high-protein dinners sized to your training"; Backup & Restore moves to the 👤 sheet.
 - 2026-12-08 — #185 Photos for the 20 dinners the app shows most (G7) — APPROVED — "You shoot top dinners": owner photographs them as he cooks; measured shot list in the issue.
