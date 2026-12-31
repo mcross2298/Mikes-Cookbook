@@ -404,6 +404,32 @@ const ok = (n, c) => { console.log((c ? 'PASS ' : 'FAIL ') + n); if (!c) fails++
     console.log('SKIP sw-reload form test — SW not controlling');
   }
 
+  // ── Cooking Mode voice control ────────────────────────────────────────
+  // Headless Chromium has no speech engine, so both halves are stand-ins: the
+  // real recognition handler gets a transcript, and what it says is recorded.
+  {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+    await ctx.addInitScript(() => {
+      window.__said = [];
+      window.SpeechRecognition = window.webkitSpeechRecognition = class { constructor() { window.__sr = this; } start() {} stop() {} };
+      Object.defineProperty(window, 'speechSynthesis', { value: { speak: (u) => window.__said.push(u.text), cancel() {} } });
+    });
+    const v = await ctx.newPage();
+    await v.goto(B + '/recipe.html?id=' + id + '&cook=1', { waitUntil: 'networkidle' });
+    await v.locator('#cookVoiceBtn').click();
+    const say = (text) => v.evaluate((t) => {
+      window.__said.length = 0;
+      window.__sr.onresult({ resultIndex: 0, results: [{ isFinal: true, 0: { transcript: t } }] });
+      return window.__said.join(' ');
+    }, text);
+    await say('set a timer for 90 minutes');
+    const left = await say('how much time is left');
+    ok('voice: 90 minutes left is said in hours and minutes (' + left + ')', /^1 hour (30|29) minutes( \d+ seconds?)? left on 90 minutes$/.test(left));
+    await say('done cooking');
+    ok('voice: "done cooking" closes Cooking Mode', await v.locator('#cook').count() === 0);
+    await ctx.close();
+  }
+
   // ── SW update reload deferred while Cooking Mode is active (A3) ────────
   // A deploy landing mid-cook used to reload the page out from under the
   // cook — wake lock released, voice control stopped, dropped back on

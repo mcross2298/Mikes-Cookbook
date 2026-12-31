@@ -1607,12 +1607,16 @@
     speak("Timer set for " + label + ".");
     cookAnnounce("Timer set for " + label);
   }
+  function spokenTime(ms) {
+    var secs = Math.ceil(Math.max(0, ms) / 1000);
+    return [[Math.floor(secs / 3600), "hour"], [Math.floor(secs % 3600 / 60), "minute"], [secs % 60, "second"]]
+      .filter(function (p) { return p[0]; })
+      .map(function (p) { return p[0] + " " + p[1] + (p[0] === 1 ? "" : "s"); }).join(" ") || "0 seconds";
+  }
   function voiceTimerStatus() {
     var live = MCTimers.list().filter(function (t) { return !t.ringing; });
     if (!live.length) { speak("No timers running."); return; }
-    speak(live.map(function (t) {
-      return MCTimers.fmtClock(t.remainingMs).replace(":", " minutes ") + " seconds left on " + t.label;
-    }).join(". "));
+    speak(live.map(function (t) { return spokenTime(t.remainingMs) + " left on " + t.label; }).join(". "));
   }
   function voiceStopTimer() {
     var all = MCTimers.list();
@@ -1627,10 +1631,11 @@
     { re: /\b(?:set|start)\b.*?\btimer\b.*?\b(\d+(?:\.\d+)?)\s*(hours?|hrs?|minutes?|mins?|seconds?|secs?)?\b/i, run: voiceSetTimer },
     { re: /\b(how (long|much time)|time) (is )?(left|remaining)\b/i, run: voiceTimerStatus },
     { re: /\b(stop|cancel|clear)( the)? timer\b/i, run: voiceStopTimer },
+    // Before "next": "done cooking" contains "done".
+    { re: /\b(exit|stop cooking|done cooking|finish cooking)\b/i, run: function () { exitCook(); } },
     { re: /\b(next|done)( step)?\b/i, run: function () { cookGo(1); } },
     { re: /\b(previous|prev|back|go back)( step)?\b/i, run: function () { cookGo(-1); } },
-    { re: /\bread( the)? ingredients?\b/i, run: function () { speakIngredients(); } },
-    { re: /\b(exit|stop cooking|done cooking|finish cooking)\b/i, run: function () { exitCook(); } }
+    { re: /\bread( the)? ingredients?\b/i, run: function () { speakIngredients(); } }
   ];
   function handleCookTranscript(text) {
     text = (text || "").trim();
