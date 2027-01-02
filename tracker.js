@@ -820,12 +820,14 @@
     var d = S.read(); d.favorites = d.favorites || [];
     var k = favKey(food), i = -1;
     d.favorites.forEach(function (f, idx) { if (favKey(f) === k) i = idx; });
-    if (i >= 0) { d.favorites.splice(i, 1); }
+    d.gone = d.gone || {};   // tells the sync it was removed (mergeMacros, mc-sync.js)
+    if (i >= 0) { d.gone["f:" + k] = Math.max(Date.now(), d.favorites[i].ts || 0); d.favorites.splice(i, 1); }
     else {
+      var at = Math.max(Date.now(), (d.gone["f:" + k] || 0) + 1);
       d.favorites.unshift({
         name: food.name, brand: food.brand, basis: food.basis, servingLabel: food.servingLabel,
         grams: food.grams, per: food.per, nutr: food.nutr, code: food.code,
-        source: food.source || "fav", kind: food.kind || "food"
+        source: food.source || "fav", kind: food.kind || "food", ts: at
       });
     }
     S.write(d); return i < 0;

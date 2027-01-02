@@ -171,6 +171,35 @@ ok('module.exports captured all 9 merge fns', !!(M && M.mergeMacros && M.mergeAr
   ok('macros: remote-only entry unioned in', day.some(e => e.id === 'e2'));
 }
 
+// ---- mergeMacros: favorites survive a merge; what was removed stays removed
+//      unless it was added again later (MC Training #626) -------------------
+{
+  const now = Date.now(), day = '2026-01-01';
+  const a = { favorites: [{ name: 'Rice', ts: now - 50 }, { name: 'Steak bowl', kind: 'recipe' }], days: {}, gone: { e1: now - 10, 'f:n:oats': now - 10 } };
+  const b = { favorites: [{ name: 'Oats', ts: now - 90 }], days: { [day]: { entries: [{ id: 'e1', ts: now - 90 }, { id: 'e2', ts: now - 90 }] } } };
+  [M.mergeMacros(a, b), M.mergeMacros(b, a)].forEach((out) => {
+    eq('macros: favorites kept, a removed one stays removed', (out.favorites || []).map((f) => f.name).sort(), ['Rice', 'Steak bowl']);
+    eq('macros: a removed food stays removed', out.days[day].entries.map((e) => e.id), ['e2']);
+  });
+  const again = M.mergeMacros(a, { days: { [day]: { entries: [{ id: 'e1', ts: now }] } } });
+  eq('macros: logged again after the removal, it stays', again.days[day].entries.length, 1);
+}
+
+// ---- tracker-store.js records the removal the merge reads -----------------
+{
+  const store = {}, win = {};
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'tracker-store.js'), 'utf8'), {
+    window: win, console, localStorage: { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } }
+  });
+  const T = win.MCTrackerStore, at = Date.now();
+  T.addEntry({ name: 'Eggs', qty: 1, per: {} }, at, 'plan-1');
+  const other = T.read();   // the other phone's copy, synced before the removal
+  T.removeEntry(T.todayKey(), 'plan-1');
+  eq('tracker: a removed food stays removed after a sync', M.mergeMacros(T.read(), other).days[T.todayKey()].entries.length, 0);
+  T.addEntry({ name: 'Eggs', qty: 1, per: {} }, at, 'plan-1');
+  eq('tracker: the same planned meal logged again stays', M.mergeMacros(T.read(), other).days[T.todayKey()].entries.length, 1);
+}
+
 // ---- mergeArrayByField: generic union-by-field, first occurrence wins ----
 {
   const local = [{ uid: 'a', v: 1 }, { uid: 'b', v: 1 }];
