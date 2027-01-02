@@ -88,6 +88,9 @@ JSON-serialize directly — this was a real bug; keep the pattern).
   before. A one-time migration in `tracker-store.js` moves any data left
   under the old `mc-cookbook:tracker:v1` key the first time it loads
   post-upgrade.
+  `gone` holds `{ entry id, or 'f:' + favorite key: when it was removed }`, so
+  a removal reaches the other phone; `mergeMacros()` keeps it a year. Both apps
+  write it.
 - `mc-cookbook:userrecipes` — JSON array of full user-authored recipe objects
   (`user-recipes.js`), merged into `window.RECIPES`/`COLLECTIONS` at load.
 - `mc-cookbook:cooked` — `{ [recipe_id]: [{ at, photo }] }` cook log, written by

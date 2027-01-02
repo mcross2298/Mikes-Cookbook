@@ -215,6 +215,22 @@
     var lts = local.ts || 0, rts = remote.ts || 0;
     var newer = rts > lts ? remote : local;
     var out = { v: 1, ts: Math.max(lts, rts), profile: newer.profile, goals: newer.goals, days: {} };
+    var gone = {}, yearAgo = Date.now() - 365 * 864e5;
+    [local.gone, remote.gone].forEach(function (g) {
+      for (var k in (g && typeof g === 'object' ? g : {})) if (g[k] > yearAgo && g[k] > (gone[k] || 0)) gone[k] = g[k];
+    });
+    if (Object.keys(gone).length) out.gone = gone;
+    var favs = [], favAt = {};
+    [local.favorites, remote.favorites].forEach(function (list) {
+      (Array.isArray(list) ? list : []).forEach(function (f) {
+        if (!f) return;
+        var k = 'f:' + (f.code ? 'c:' + f.code : 'n:' + String(f.name).toLowerCase());
+        if (gone[k] && gone[k] >= (f.ts || 0)) return;
+        if (favAt[k] == null) { favAt[k] = favs.length; favs.push(f); }
+        else if ((f.ts || 0) > (favs[favAt[k]].ts || 0)) favs[favAt[k]] = f;
+      });
+    });
+    if (local.favorites || remote.favorites) out.favorites = favs;
     var ld = local.days || {}, rd = remote.days || {}, dates = {}, d;
     for (d in ld) dates[d] = 1;
     for (d in rd) dates[d] = 1;
@@ -224,6 +240,7 @@
       le.concat(re).forEach(function (e) {
         var id = e && e.id;
         if (id == null) { list.push(e); return; }
+        if (gone[id] && gone[id] >= (e.ts || 0)) return;
         if (seen[id] == null) { seen[id] = list.length; list.push(e); }
         else if ((e.ts || 0) > (list[seen[id]].ts || 0)) list[seen[id]] = e;
       });

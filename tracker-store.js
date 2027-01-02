@@ -124,7 +124,8 @@
     var dk = keyFromDate(new Date(slot));
     var obj = read(), day = getDay(obj, dk);
     entry.id = id || Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-    entry.ts = Date.now();
+    // Later than any removal of the same id, or the sync would take it out again.
+    entry.ts = Math.max(Date.now(), ((obj.gone && obj.gone[entry.id]) || 0) + 1);
     entry.at = slot;
     day.entries.push(entry);
     // Non-enumerable-in-spirit but plain: callers that only read the usual
@@ -140,7 +141,14 @@
   }
   function removeEntry(dayKey, id) {
     var obj = read(), d = getDay(obj, dayKey);
-    d.entries = d.entries.filter(function (e) { return e.id !== id; });
+    // `gone` tells the sync it was removed, so another phone's copy does not
+    // put it back (mergeMacros in mc-sync.js; MC Training writes the same).
+    obj.gone = obj.gone || {};
+    d.entries = d.entries.filter(function (e) {
+      if (e.id !== id) return true;
+      if (id) obj.gone[id] = Math.max(Date.now(), e.ts || 0);
+      return false;
+    });
     write(obj);
   }
   function entriesFor(dayKey) { return getDay(read(), dayKey).entries; }
